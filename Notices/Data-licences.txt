@@ -1,0 +1,128 @@
+South Downs   /   Pilot test 0.20
+Map data and acknowledgements
+
+Map features © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+The following derivative databases are supplied under the Open Data
+Commons Open Database Licence 1.0 (ODbL).
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Ridge.bin          Reach.bin         Crossings.bin        Swards.bin
+GroundLife.txt     GroundEdges.txt   TrailDetails.txt     DownsDetail.txt
+Streets.txt        Roadside.txt      Neighbourhoods.txt   TrafficRoutes.txt
+
+The download includes the complete machine-readable files, unencrypted.
+In Finder, Control-click the application, select Show Package Contents
+and open Contents/Resources. Copy the files elsewhere before editing
+them to preserve the application's signature. You may use, share and
+adapt these databases under the ODbL. Keep attribution and licence
+information with the data when redistributing it. No restrictions on
+the simulator code override your rights to these databases.
+Regional OpenStreetMap extracts supplied by Geofabrik.
+https://download.geofabrik.de/europe/united-kingdom/england.html
+
+Contains OS data © Crown copyright and database right 2026.
+OS OpenMap Local and OS Open Greenspace (reference checks).
+© Environment Agency copyright and/or database right 2022. All rights reserved.
+Environment Agency composite LiDAR terrain and surface models.
+Contains public sector information licensed under the Open Government
+Licence v3.0.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains modified Copernicus Sentinel data 2023 and 2024.
+Sentinel-2 L2A imagery, 7 July 2023 and 29 July 2024.
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+
+The screenshots on the test page show the same scenery and credits.
+The seven R01–R07 markers are simulated ridge releases. No BGA waypoint
+file is supplied. Optional user-imported data remains subject to the
+terms of its provider. No endorsement by a data provider is implied.
+
+Recreational simulation only. Unsuitable for training, navigation,
+flight planning or establishing aircraft performance or limitations.
+
+South Downs TreeLab, local pilot based on 0.20
+TreeLab procedural growth and its cached projections, including the hawthorn
+channel from TreeLab's synthetic Habitat image. Chanctonbury Tiles ground
+materials, Fields and Ring images and three stitched brightness layers.
+Contains modified Copernicus Sentinel data 2023.
+Additional image detail is synthetic. It is unsuitable for navigation.
+
+South Downs Soaring Day · Regional data and task planning
+
+Places.tsv is a filtered and sorted subset of GeoNames GB places and relief names with WGS84 coordinates, population and identifiers. The simulator projects and clips these to its terrain on load. Data by GeoNames, https://www.geonames.org/ under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Source https://download.geonames.org/export/dump/GB.zip
+
+The simulator automatically checks the Worldwide Soaring Turnpoint Exchange for the BGA list on first run and after 30 days. Update BGA runs a manual check. It retains named, coded waypoints inside the scenery for offline use. The exchange list is not embedded in the application or included in exports. Personal CUP files, routes, positions and logs stay on this Mac.
+BGA waypoint list, Tim Newport-Peace, via the Worldwide Soaring Turnpoint Exchange
+https://soaringweb.org/TP/BGA/files.html
+https://members.gliding.co.uk/library/turnpoints/bga-waypoint-list/
+
+RangeAir.bin aggregates surface fractions from the scenery surveys. Retain original survey notices in Data-licences.txt. It is derivative data under the Open Database Licence 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
+Map features © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Contains Ordnance Survey data © Crown copyright and database right 2026.
+© Environment Agency copyright and/or database right 2022. Public sector information licensed under the Open Government Licence v3.0, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/.
+Contains modified Copernicus Sentinel data 2023 and 2024.
+
+For simulation only. The terrain, flight model, waypoint selection, task sectors and simulated weather are not suitable for navigation or flight training.
+
+Hampshire extension, activity and flight study
+
+The additional elevation model covers British National Grid E460000–488800, N132000–152400. It uses Environment Agency LiDAR Composite DTM and first-return DSM. The survey for the clubs uses 1 m data. Terrain and obstacles are resampled and adapted to the flight scenery. Mown areas, painted markings, vehicles, hangars, individual aircraft, signs and operating positions are illustrative.
+https://environment.data.gov.uk/survey
+
+Contains OS data © Crown copyright and database right 2026. OS OpenMap – Local.
+https://osdatahub.os.uk/downloads/open/OpenMapLocal
+Contains modified Copernicus Sentinel data 2024. Sentinel-2 L2A tile 30UXB, 20 May and 29 July.
+https://dataspace.copernicus.eu/
+OpenStreetMap contributions via Geofabrik, southern England extracts. © OpenStreetMap contributors. Map features and derivative route records are available under ODbL 1.0. Keep notices when making extracts or new products.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/united-kingdom/england.html
+https://opendatacommons.org/licenses/odbl/1-0/
+The surface cover in Air50.bin and the LashamTiles.bin, LashamSpans.bin and Journeys.bin scenery databases use this mapping. Tools/ in the accompanying source contains the extraction and processing code.
+
+Soaring patterns are estimates based on a sample of 2024–26 public flights from the BGA Ladder. Thanks to the pilots, contributors and organisers. The simulation uses aggregated statistics of qualifying tracks, rounded positions in 2 km squares and synthetic aircraft motion. No individual logger files or pilot details are part of the app. No affiliation, certification or endorsement by the Ladder, BGA, clubs or manufacturers is implied.
+https://bgaladder.net/DailyScores
+Archived observations at EGKA and EGVO from the Iowa Environmental Mesonet, Iowa State University.
+https://mesonet.agron.iastate.edu/request/download.phtml
+
+The handbooks and audiovisual material linked in the pilot guide were consulted as references only. The aircraft, generated instrument displays, sound synthesis, club geometry and weather are simulations.
+Distant terrain, coastline and water beyond the flyable boundary
+OS Terrain 50 grid, May 2026. Contains OS data © Crown copyright and database right 2026. Open Government Licence v3.0.
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+Contains modified Copernicus Sentinel data 2024. Sentinel-2B L2A 30UXB, 30UYB and 31UCS, 29 July. True colour and scene classification via Earth Search and AWS Open Data.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://dataspace.copernicus.eu/
+
+Visual training circuits, indicative patterns only
+https://flybrighton.com/wp-content/uploads/2025/12/EGKA-Pilot-Guide.pdf
+https://www.goodwood.com/globalassets/pdfs/estate/circuit-patterns--noise-abatement.pdf
+Visual traffic, glider sharing and turning behaviour
+https://members.gliding.co.uk/safety/managing-flying-risk-index/39942-2/
+
+Tug handling and the visual return to the grass, based in part on the historical Lasham tug manual, sections 3.9 to 3.12. A simulation reference only.
+https://manualzz.com/doc/29103114/tug-operation-manual
+https://www.aeroclubrieti.it/w/wp-content/uploads/2014/01/ROBIN-DR400-Flight-Manual.pdf
+https://www.gliding.co.uk/wp-content/uploads/sites/3/2019/07/Aerotow.pdf
+
+
+Soaring Day 0.23 · Visual references and ground detail
+
+Contains modified Copernicus Sentinel data 2024. Sentinel-2 L2A true colour and scene classification for 30UXB, 20 May and 29 July. Spring crop colour uses the May pass with a seasonal blend. The 2 m treatment interpolates local gradients and infers headlands, rows and soil detail. It is not a survey at that resolution. Airfield paint, mowing, tyre marks, markings, crew, aircraft and caravan models are original simulation artwork.
+
+Launch point and operating pattern
+Lasham Gliding Society, Launchpoint Setup, December 2023
+https://cdn.shopify.com/s/files/1/0790/0030/5987/files/Launchpoint_setup.pdf?v=1708518098
+https://www.lashamgliding.com/pages/airfield-manual-glider-launching-and-ground-handling
+https://www.lashamgliding.com/cdn/shop/files/Lasham_Web-3.jpg?v=1710094114&width=3840
+https://www.lashamgliding.com/cdn/shop/files/3-Location.jpg?v=1710793722&width=3840
+https://www.lashamgliding.com/cdn/shop/files/IMG20231120130106_08f911c4-3191-4193-8dd5-21a1080e99b2.jpg?v=1712509296&width=1946
+
+Robin DR400/180R Remorqueur
+Flight manual, dimensional drawing and description, sections 1.02–1.03
+https://hvfl.de/wp-content/uploads/2019/07/D-EWAM_Flughandbuch.pdf#page=11
+G-BSFF at Lasham, photograph by Ian Howat
+https://www.jetphotos.com/photo/8398012
+
+The equipment, weather, placement and individual aircraft configuration are representative. The photographs and diagrams were visual references only. No content is provided for real flight operations.
+The launch trailer, elevated watch cabin and single-cab pickup were modelled from three photographs supplied by the pilot. They show alternative towing vehicles. This scene uses the silver pickup. Proportions and the obscured side are reconstructed by eye. No copies of the photographs are packaged.

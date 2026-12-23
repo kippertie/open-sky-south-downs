@@ -1,0 +1,13 @@
+South Downs Flight Deck
+Both pilot hands, their nails, wrists and distal forearms use the revised
+Manus study. Cockpit gestures are baked from its evaluated Blender rig
+with the Finger backs correction at full strength.
+
+Manus adapts MakeHuman hm08 geometry, joint landmarks and weights.
+CC0, Data Collection AB, Joel Palmius and Jonas Hauquier, 2020–2021.
+https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj
+
+The simulator adds the mirrored hand, pilot poses, pressure and shading,
+the elbow connection and live control transforms. The pilot's DV pinch
+photograph was used only as a pose reference.
+
