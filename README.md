@@ -1,6 +1,6 @@
 # Open Sky · South Downs
 
-[Watch the film and download the simulator](https://store.kippertie.com/gliding/) · [Licence](LICENSE) · [How to contribute](CONTRIBUTING.md)
+[Watch the film and download the simulator](https://store.kippertie.com/gliding/) · [Current and earlier Mac downloads](https://github.com/kippertie/open-sky-south-downs/releases/tag/v0.28) · [Licence](LICENSE) · [How to contribute](CONTRIBUTING.md)
 
 I’m John Marchant. I made this sim with AI because I wanted to fly the places I know. What interests me is deciding whether to stay on the ridge, go looking for a climb under a developing cloud, or start picking out a field.
 
@@ -14,7 +14,7 @@ For recreation only. Don’t use this for flight training, navigation, flight pl
 
 ## Build on a Mac
 
-Install Apple’s Command Line Tools and Python 3. Download the [original 0.28 Mac ZIP](https://store.kippertie.com/gliding/South-Downs-Open-Sky-0.28.zip) and leave it in Downloads. It supplies the scenery, models and guides. The build compiles the simulator locally and uses the shaders in this checkout. It checks the ZIP before reading the resources. No Git LFS or private workspace is needed.
+Install Apple’s Command Line Tools and Python 3. Download the [original 0.28 Mac ZIP](https://github.com/kippertie/open-sky-south-downs/releases/download/v0.28/South-Downs-Open-Sky-0.28.zip) and leave it in Downloads. It supplies the scenery, models and guides. The build compiles the simulator locally and uses the shaders in this checkout. It checks the ZIP before reading the resources. No Git LFS or private workspace is needed.
 
 ```sh
 git clone https://github.com/kippertie/open-sky-south-downs.git
