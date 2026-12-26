@@ -4,8 +4,9 @@
 #include "StormSignal.hpp"
 
 namespace elements {
-inline Breeze wind(const Weather& w,double time,Vec3 eye={}){
-    auto pulse=squall::signal(w,time-w.epoch,{eye.x,eye.y,eye.z});
+inline Breeze wind(const Weather& input,double time,Vec3 eye={}){
+    auto w=fronts::at(input,time-input.epoch);
+    auto pulse=squall::signal(input,time-input.epoch,{eye.x,eye.y,eye.z});
     auto layer=fronts::layer(w);
     // Smooth phenological weights, not abrupt changes at month edges.
     float day=float(w.ordinal),spring=ease((day-31.f)/74.f)*(1.f-ease((day-144.f)/72.f));

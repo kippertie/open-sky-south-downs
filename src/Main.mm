@@ -15,8 +15,11 @@
 #include "TaskPlanner.hpp"
 #endif
 #include "FlightSetup.hpp"
+#include "WeatherPreferences.hpp"
+#include "ForecastJob.hpp"
 #include "FlyingKeys.hpp"
 #include "LightingStarts.hpp"
+#include "CloudFlights.hpp"
 #include "ShowerStart.hpp"
 #include "FlightChoices.hpp"
 #ifdef DOWNS_FLIGHT_TEST
@@ -45,6 +48,7 @@ struct ParkedFlight {
 -(void)action:(int)action;
 -(void)showGoal;
 -(void)lightRelease:(NSMenuItem*)item;
+-(void)cloudStart:(NSMenuItem*)item;
 -(void)renderAction:(NSMenuItem*)sender;
 -(void)changeRendering:(NSInteger)action;
 -(void)changeRendering:(NSInteger)action selection:(NSInteger)choice;
@@ -83,8 +87,13 @@ struct ParkedFlight {
     double _previousWork;
     BOOL _previousMetal;
     weatherlab::Observer _lab;
+    SDFlightSetup *_draft;
+    std::shared_ptr<weatherlab::ForecastJob> _forecast;
+    dispatch_queue_t _weatherQueue;
+    double _forecastStart,_seekReady;
     std::unique_ptr<ParkedFlight> _parked;
-    BOOL _labDrag,_labScrub;
+    BOOL _labDrag,_labScrub,_panelsLoaded,_dayClick;
+    weatherlab::PanelDrag _panelDrag;
     double _labMotion;
     NSPoint _labOrigin;
     Session _session;
@@ -115,6 +124,7 @@ struct ParkedFlight {
     id _timer;
     double _last;
     graphics::DisplayClock _flightClock;
+    double _timerSlot;
     BOOL _cursorHeld, _playing, _dirty;
     BOOL _encoderHeld,_encoderMoved;
     NSPoint _dialStart,_dialPrevious;
@@ -163,18 +173,19 @@ struct ParkedFlight {
     case 23:return @"Previous detail settings";
     case 24:return @"Open Sky";
     case 25:return @"Previous camera settings";
+    case 27:return @"Nimbus clouds";
     case 26:return _scene.groundRelief?@"Ground relief  ·  On":@"Ground relief  ·  Flat";
     case 15:return _scene.fineShadows?@"Local shadows  ·  Fine":@"Local shadows  ·  Standard";
     case 19:return _scene.clearCoat?@"Glider finish  ·  Gloss":@"Glider finish  ·  Standard";
     case 18:return _scene.detailedTraffic?@"Ground traffic  ·  Detailed up close":@"Ground traffic  ·  Standard";
-    case 17:return _scene.fineClouds?@"Cloud detail  ·  High":@"Cloud detail  ·  Standard";
+    case 17:return @"Fine clouds";
     case 16:return _scene.portraitPilot?@"Pilot  ·  Detailed up close":@"Pilot  ·  Standard";
     case 14:return _scene.portraitCrew?@"Ground crew  ·  Detailed up close":@"Ground crew  ·  Standard";
     case 10:return @"Automatic exposure";
     case 11:return @"Darken by ⅓ stop";
     case 12:return @"Brighten by ⅓ stop";
     case 13:return [NSString stringWithFormat:@"Reset compensation  ·  %+.2f EV",look.sceneEV];
-    default:return @"Restore rendering defaults";
+    default:return @"Restore display defaults";
     }
 }
 -(void)renderAction:(NSMenuItem*)sender {
@@ -233,6 +244,13 @@ struct ParkedFlight {
 -(void)changeRendering:(NSInteger)action selection:(NSInteger)choice {
     auto& look=_scene.look;
     if(action!=0&&!_terrain.usingMetal){[_overlay toast:action==26?@"Ground relief requires Metal":@"Camera controls require Metal"];return;}
+    if(action==27){
+        _scene.nimbusClouds=!_scene.nimbusClouds;
+        [self refreshDetail];
+        _dirty=YES;
+        [_overlay toast:_scene.nimbusClouds?@"Clouds  ·  Nimbus":@"Clouds  ·  Open Sky 0.28.1"];
+        return;
+    }
     auto prefs=NSUserDefaults.standardUserDefaults;
     if((action>=14&&action<=19)||action==26){
         _presets.previous=graphics::DetailPreset::read(_scene);
@@ -284,6 +302,7 @@ struct ParkedFlight {
         [prefs setInteger:_presets.previous forKey:@"PreviousOpenSkyDetail"];
         break;
     case 8:
+        _scene.nimbusClouds=true;
         _presets.choose(_scene,1);
         [prefs removeObjectForKey:@"PreviousOpenSkyDetail"];
         _presets.previous=-1;
@@ -333,7 +352,8 @@ struct ParkedFlight {
     else if(action==25)[_overlay toast:@"Previous camera settings restored"];
     else if(action==23)[_overlay toast:@"Previous detail settings restored"];
     else if(action>=20&&action<=22)[_overlay toast:[NSString stringWithFormat:@"Scene detail  ·  %@",[self renderLabel:action]]];
-    else [_overlay toast:action==8?@"Rendering defaults restored":[self renderLabel:action]];
+    else if(action==17)[_overlay toast:_scene.fineClouds?@"Fine clouds on":@"Fine clouds off"];
+    else [_overlay toast:action==8?@"Display defaults restored":[self renderLabel:action]];
 }
 -(BOOL)validateMenuItem:(NSMenuItem*)item {
     if(item.action==@selector(quickDetail:)){
@@ -343,13 +363,19 @@ struct ParkedFlight {
         item.state=_quickDetail?NSControlStateValueOn:NSControlStateValueOff;
         return !_tour&&!_lab.active&&!_colourLab.visible;
     }
-    if(item.action==@selector(deckAction:)||item.action==@selector(lightRelease:)){
+    if(item.action==@selector(deckAction:)||item.action==@selector(lightRelease:)||item.action==@selector(cloudStart:)){
         if(_tour||_lab.active)return NO;
 #ifdef DOWNS_FLIGHT_TEST
         if(_tests.automatic)return NO;
 #endif
-        if(item.action==@selector(lightRelease:))return !_parked&&!_live&&!_session.review;
+        if(item.action==@selector(lightRelease:)||item.action==@selector(cloudStart:))return !_parked&&!_live&&!_session.review;
         if(item.tag==uiReplay)return _session.review||_session.replayDuration()>0;
+        if(item.tag==uiCloudBase){
+            auto& w=_session.air;
+            item.title=w.cloudBaseMSL?[NSString stringWithFormat:@"Cloud base  ·  %.0f ft MSL…",british::feet(w.cloudBaseMSL)]:@"Cloud base…";
+            return !_parked&&!_session.review&&!_session.ended&&fronts::adjustableBase(w.day,fronts::at(w,_session.f.time).pattern);
+        }
+        if(item.tag==uiOpenLab)return !_session.review;
         if(item.tag==uiChoices||item.tag==uiPlanner||item.tag==uiSetup||item.tag==uiRestart)return !_parked&&!_session.review;
         if(item.tag==uiPlay){item.title=_session.paused?@"Resume flight":@"Pause flight";return !_session.ended||_session.review;}
         return YES;
@@ -357,6 +383,8 @@ struct ParkedFlight {
     if(item.action!=@selector(renderAction:))return YES;
     if(item.tag==10)item.state=_scene.look.autoExposure?NSControlStateValueOn:NSControlStateValueOff;
     auto tag=item.tag;
+    if(tag==17)item.state=_scene.fineClouds?NSControlStateValueOn:NSControlStateValueOff;
+    if(tag==27)item.state=_scene.nimbusClouds?NSControlStateValueOn:NSControlStateValueOff;
     if(tag==24)item.state=_scene.look.filmCamera()?NSControlStateValueOn:NSControlStateValueOff;
     if(tag==25&&!_cameraPreset.available(_scene.look))return NO;
     if(tag>=20&&tag<=22)
@@ -516,7 +544,7 @@ struct ParkedFlight {
     if(_bench)return;
     #endif
     if(_lab.active){
-        _lab.paused=true;_lab.clearKeys();_labScrub=_labDrag=NO;_dirty=YES;
+        _lab.paused=true;_lab.clearKeys();_labScrub=_labDrag=NO;_panelDrag.end();_dirty=YES;
     }
     if(!_session.paused){
         _session.setPaused(true);_dirty=YES;
@@ -541,6 +569,8 @@ struct ParkedFlight {
     [self capture:!_session.review];
 }
 -(void)shutdown{
+    if(_lab.active)[self savePanels];
+    if(_forecast)_forecast->stop=true;
     [_colourLab close];_colourLab=nil;
 #ifdef DOWNS_FLIGHT_TEST
     if(_tests.recording)_tests.stop(false);
@@ -561,7 +591,28 @@ struct ParkedFlight {
 #ifdef SOUTH_DOWNS_PILOT
     if(!NSApp.modalWindow&&cup::publish(_computer)){_dialTime=-1;_dirty=YES;}
 #endif
-    double previous=_last,now=CACurrentMediaTime();double dt=std::max(0.,now-previous);_last=now;
+    bool paced=_scene.quality.automatic&&_scene.quality.target==30&&_terrain.usingMetal&&!_tour&&!_lab.active;
+#ifdef DOWNS_FLIGHT_TEST
+    if(getenv("PACE30"))paced=true;
+#endif
+    double previous=_last,now=CACurrentMediaTime();
+    if(paced&&!_session.paused){
+        // Take input on the latest display tick we can afford. A
+        // single late present must not add an extra frame indefinitely.
+        double slot=now;
+        if(@available(macOS 14.0,*)){
+            if([sender isKindOfClass:CADisplayLink.class]){
+                slot=[(CADisplayLink*)sender targetTimestamp];
+            }
+        }
+        if(slot<_timerSlot-.002&&_timerSlot-slot<.060)return;
+        // Try the next refresh before starting simulation or taking an
+        // upload slot. A missing callback cannot block the run loop.
+        const auto& feedback=_scene.delivery;
+        if(feedback&&feedback->queued>=3&&now-previous<.06)return;
+        _timerSlot=std::abs(_timerSlot-slot)>.020?slot+1./30:_timerSlot+1./30;
+    }else _timerSlot=0;
+    double dt=std::max(0.,now-previous);_last=now;
     Session&s=_session;
 #ifdef DOWNS_BENCHMARK
     if(_bench==3)return;
@@ -586,9 +637,19 @@ struct ParkedFlight {
 #endif
     // Only consecutive live/replay frames contribute. Time spent in a
     // menu, a paused flight, a tour or a different renderer is unrelated.
-    if(!_tour&&!_lab.active&&!s.paused&&_previousWork>0&&_previousMetal==_terrain.usingMetal)
-        _detail.sample(dt,_previousWork,_previousMetal?_terrain.gpuMS:0.);
-    else {_detail.suspend();_scene.timing={};}
+    bool continuous=!_tour&&!_lab.active&&!s.paused&&_previousWork>0&&_previousMetal==_terrain.usingMetal&&dt<.5;
+    if(!continuous){_detail.suspend();_scene.timing={};_scene.delivery.reset();}
+    _scene.pacePresentation=paced&&!s.paused;
+    if(!_tour&&!_lab.active&&!s.paused&&_terrain.usingMetal){
+        if(!_scene.delivery)_scene.delivery=std::make_shared<graphics::Delivery>();
+        auto& feedback=*_scene.delivery;
+        const double span=_terrain.gpuMS;
+        for(unsigned k=0;k<feedback.count;k++){
+            _detail.delivered(feedback.period[k],span);
+            _scene.timing.add(feedback.period[k],_previousWork,span,(paced?1./30:1./60)+.0005);
+        }
+        feedback.count=0;
+    }else if(continuous)_detail.sample(dt,_previousWork,0.);
     _previousWork=0;
     _scene.rig.presentationLag=0;
     _scene.quality=_detail.quality();
@@ -645,6 +706,7 @@ struct ParkedFlight {
         [_overlay toast:_computer.task.finished()?@"Task complete":[@"Next    ·    " stringByAppendingString:_overlay.taskLabel]];
     }
     if(s.paused||s.review||s.electricalPanel)[self capture:NO];
+    if(_terrain.usingMetal&&!s.paused&&_scene.timing.actualRate>0)s.fps=_scene.timing.actualRate;
     if(_quickDetail)[_quickDetail rate:s.fps paused:s.paused];
     float chase=s.review&&_scene.rig.mode==ViewMode::Robin?float(_scene.rig.robinDistance):0.f;
     _sound.update(s.f,s.ctrl,s.paused||s.muted,s.vario,.01f*s.varioLevel,&s.air,&_scene.contacts,chase);
@@ -675,7 +737,10 @@ struct ParkedFlight {
     double afterDraw=flighttest::now();
     if(metrics){metrics->prep=1000.*(prep-now);metrics->draw=1000.*(afterDraw-prep);}
 #endif
-    if(!s.paused)_scene.timing.add(dt,(prep-now)*1000.,_terrain.usingMetal?_terrain.gpuMS:0.);
+    if(!s.paused){
+        if(!_terrain.usingMetal)_scene.timing.add(dt,(prep-now)*1000.,0.);
+        else _scene.timing.prep=(prep-now)*1000.;
+    }
     if(s.paused || now>_nextTitle || _nextTitle==0){
         NSString* mode=_terrain.usingMetal?@"Metal":@"CPU";
 #ifdef DOWNS_FLIGHT_TEST
@@ -683,8 +748,10 @@ struct ParkedFlight {
         if(testTitle)self.window.title=testTitle;
         else
 #endif
-        self.window.title=s.stats?[NSString stringWithFormat:@"South Downs Open Sky    ·    %@    ·    %.0f fps",mode,s.fps]:
-            s.review?@"South Downs Open Sky    ·    Replay":s.paused?@"South Downs Open Sky":@"South Downs Open Sky    ·    Esc to pause";
+        self.window.title=s.stats?[NSString stringWithFormat:@"Open Sky Nimbus  ·  0.28.7    ·    %@    ·    %.0f fps",mode,s.fps]:
+            s.review?@"Open Sky Nimbus  ·  0.28.7    ·    Replay":s.paused?
+                (_cleanPaused?[NSString stringWithFormat:@"Open Sky Nimbus    ·    %@    ·    Return to fly",_scene.nimbusClouds?@"Nimbus clouds":@"0.28.1 clouds"]:@"Open Sky Nimbus  ·  0.28.7"):
+                @"Open Sky Nimbus  ·  0.28.7    ·    Esc to pause";
         _nextTitle=now+.75;
     }
     _overlay.hidden=(_colourLab.visible&&s.paused)||(_clean&&(!s.paused||s.review))||(_cleanPaused&&s.paused&&!s.review&&!s.ended);
@@ -775,6 +842,32 @@ struct ParkedFlight {
 -(void)deckAction:(NSMenuItem*)item {
     [self action:int(item.tag)];
 }
+-(void)cloudStart:(NSMenuItem*)item {
+    if(_tour||_lab.active||_session.review||_live||_parked)return;
+    if(item.tag<0||item.tag>=cloudflights::count)return;
+    const auto& start=cloudflights::starts[item.tag];
+    if(_colourLab.visible){[_colourLab close];[self.window makeKeyAndOrderFront:nil];}
+    [self endNavigator];
+    BOOL resume=!_session.paused;
+    [self pauseForBlur];
+    if(_session.advanced){
+        auto ask=[NSAlert new];
+        ask.messageText=[NSString stringWithFormat:@"Start %s?",start.label];
+        ask.informativeText=@"Starting another flight clears the current track and replay.";
+        [ask addButtonWithTitle:@"Start flight"];[ask addButtonWithTitle:@"Cancel"];
+        if([ask runModal]!=NSAlertFirstButtonReturn){
+            if(resume)[self resumeFlight];
+            return;
+        }
+    }
+    cloudflights::configure(_session,start);
+    _ridgeWind=_session.wind;_computer.overview=false;
+    _clean=NO;_cleanPaused=YES;
+    [self resetFlight];
+    cloudflights::aim(_scene,_session,start);
+    _previousWork=0;_detail.suspend();_nextTitle=0;
+    [self.window makeFirstResponder:self];_last=CACurrentMediaTime();
+}
 -(void)lightRelease:(NSMenuItem*)item {
     if(_tour||_lab.active||_session.review||_live||_parked){
         [_overlay toast:@"Return to live flight before choosing a start"];return;
@@ -792,40 +885,6 @@ struct ParkedFlight {
     [self.window makeFirstResponder:self];
     [self resumeFlight];
     [_overlay toast:item.tag==6?@"Sunlit shower    ·    Eastbound    ·    21 June   16:20 UTC":item.tag>=3?[NSString stringWithFormat:@"%s   ·   Gear down   ·   B on rollout",_session.setup.name.c_str()]:cloud?@"Cloud glory     ·     0 returns to the cockpit":@"West along the ridge     ·     10 April   17:52 UTC"];
-}
--(void)flightSetup {
-    Session& s=_session;
-    if(s.review){[_overlay toast:@"Return to your flight before opening setup"];return;}
-    if(_parked){[_overlay toast:@"Return through Explore weather first"];return;}
-    if(_colourLab.visible)[_colourLab close];
-    [self pauseForBlur];
-    SDFlightSetup *draft=[[SDFlightSetup alloc]initWithSession:s terrain:_scene.land];
-#ifdef SOUTH_DOWNS_PILOT
-    draft.onPointsChanged=^{
-        self->_computer.target=instrument::siteCount>instrument::baseCount?instrument::baseCount:0;
-        self->_dialTime=-1;self->_dirty=YES;
-    };
-#endif
-    NSString* note=s.advanced?@"Applying these changes restarts the flight and clears its track.":@"Choose the launch and conditions. Apply to preview the flight while paused.";
-    if([SDFlightSheet present:draft title:@"Flight setup" accept:s.advanced?@"Restart paused":@"Apply" note:note parent:self.window]){
-        [self endNavigator];[draft applyTo:s];
-#ifdef SOUTH_DOWNS_PILOT
-        const auto launch=s.setup.release.tow.destination;
-        if(launch!=towing::None){
-            _computer.target=launch==towing::Local?instrument::lashamIndex:instrument::butserIndex();
-            _scene.rig=ViewRig{};_scene.cockpit=true;
-            _scene.diagnostics=0;_clean=NO;
-        }else if([draft airfieldIndex]>=0){
-            _computer.target=instrument::lashamIndex+(int)[draft airfieldIndex];
-        }
-#endif
-        auto& w=s.setup.weather;_customDay=YES;_light={w.ordinal,w.epoch,w.holdSun};
-        _cleanPaused=NO;
-        _ridgeWind=s.wind;
-        _computer.overview=false;
-        [self resetFlight];
-    }
-    [self.window makeFirstResponder:self];_last=CACurrentMediaTime();_dirty=YES;
 }
 -(void)route:(int)n {
     Session&s=_session;
@@ -1065,7 +1124,14 @@ struct ParkedFlight {
         s.setup.active=false;s.wind=_ridgeWind=n-uiAirFirst;s.route=0;
         [self resetFlight];[self resumeFlight];return;
     }
-    if(n==uiSetup){[self flightSetup];return;}
+    if(n==uiSetup||n==uiCloudBase){
+        if(!s.review&&!_parked){
+            [self openWeatherLab];
+            _lab.setupVisible=true;_lab.help=_lab.clean=false;
+            [_draft showPage:n==uiSetup?3:0];[self refreshPanels];
+        }
+        return;
+    }
     if(n==uiColour){NSMenuItem *item=[NSMenuItem new];item.tag=9;[self renderAction:item];return;}
     if((n>=uiGrass&&n<=uiSunset)||n==uiShower){
         NSMenuItem *item=[NSMenuItem new];item.tag=n==uiShower?6:n>=uiGlory?1+n-uiGlory:3+n-uiGrass;
@@ -1093,7 +1159,7 @@ struct ParkedFlight {
         if(!s.paused)[_overlay toast:s.ridgeGuide?@"Ridge wind    ·    Amber rises    ·    Blue sinks":@"Ridge wind guide off"];
         _dirty=YES;[_overlay setNeedsDisplay:YES];return;
     }
-    if(n==uiOpenLab){[self openWeatherLab];return;}
+    if(n==uiOpenLab){if(!s.review)[self openWeatherLab];return;}
     if(n==uiGuide||n==uiNextCore){
         if(n==uiNextCore)[_overlay nextCore];else [_overlay toggleGuide];
         if(_overlay.guideEnabled){_clean=NO;_cleanPaused=NO;}
@@ -1300,8 +1366,21 @@ struct ParkedFlight {
     if(_tests.automatic)return;
 #endif
     if(_lab.active){
+        if(_panelDrag.active()){
+            auto p=[self convertPoint:e.locationInWindow fromView:nil];
+            double k=weatherlab::panelScale(self.bounds.size.width,self.bounds.size.height);
+            _labMotion=std::max(_labMotion,hypot(p.x-_labOrigin.x,p.y-_labOrigin.y));
+            if(k>0&&_labMotion>=2.){
+                _panelDrag.update(p.x/k,p.y/k,self.bounds.size.width/k,self.bounds.size.height/k,_lab.panels,_lab.compact);
+                [self refreshPanels];
+            }
+            return;
+        }
         _dirty=YES;
-        if(_labScrub)_lab.seek([_overlay fraction:[self convertPoint:e.locationInWindow fromView:nil]]);
+        if(_labScrub){
+            _lab.seek([_overlay fraction:[self convertPoint:e.locationInWindow fromView:nil]]);
+            _seekReady=CACurrentMediaTime()+.10;
+        }
         if(_labDrag){
             _labMotion+=fabs(e.deltaX)+fabs(e.deltaY);
             _lab.drag(e.deltaX,e.deltaY,(e.modifierFlags&NSEventModifierFlagShift)!=0,self.bounds.size.width);
@@ -1337,6 +1416,10 @@ struct ParkedFlight {
     if(_tests.automatic)return;
 #endif
     if(_lab.active){
+        if(_panelDrag.active()){
+            if(_dayClick&&_labMotion<2.)_lab.change(weatherlab::collapseDay);
+            _panelDrag.end();[self refreshPanels];[self savePanels];return;
+        }
         if(_labDrag&&_labMotion<3.){
             _lab.pick(_labOrigin.x/std::max(1.,self.bounds.size.width),_labOrigin.y/std::max(1.,self.bounds.size.height));
         }
@@ -1466,7 +1549,9 @@ struct ParkedFlight {
         _session.ctrl.electrical.rotate(code==24?1:-1,(e.modifierFlags&NSEventModifierFlagShift)!=0);
         _dirty=YES;_dialTime=-1;_overlay.needsDisplay=YES;return;
     }
-    if(e.isARepeat&&!(_session.review&&(code==123||code==124))&&code!=41&&code!=39)return;
+    const bool plainBrake=(code==2||code==8)&&!_tour&&!_session.review&&!_session.ended&&
+        !(e.modifierFlags&(NSEventModifierFlagShift|NSEventModifierFlagOption|NSEventModifierFlagControl));
+    if(e.isARepeat&&!(_session.review&&(code==123||code==124))&&code!=41&&code!=39&&!plainBrake)return;
     if(code==35&&(e.modifierFlags&NSEventModifierFlagOption)){
         [self changeRendering:26];
         return;
@@ -1485,6 +1570,9 @@ struct ParkedFlight {
         if(code==5&&(e.modifierFlags&NSEventModifierFlagShift))[self changeRenderer];
         _dirty=YES;return;
     }
+    if(code==13&&!(e.modifierFlags&(NSEventModifierFlagShift|NSEventModifierFlagOption|NSEventModifierFlagControl))){
+        if(!_session.review)[self action:uiOpenLab];return;
+    }
     if(code==14&&!(e.modifierFlags&NSEventModifierFlagShift)){[self action:uiElectric];return;}
     if(_session.electricalPanel){
         if(code==18){[self action:uiFCU];return;}
@@ -1493,6 +1581,14 @@ struct ParkedFlight {
         if(code==21){[self action:uiPower];return;}
         if(code==36||code==76){[self action:uiPush];return;}
         if(code==32){[self action:uiElectric];return;}
+    }
+    // AppKit can interchange the ISO key beside left Shift and the ANSI
+    // grave position. Also honour a literal backtick on remapped layouts.
+    const bool grave=code==10||code==50||[e.charactersIgnoringModifiers isEqualToString:@"`"];
+    if((grave||(_session.review&&code==6))&&!(e.modifierFlags&(NSEventModifierFlagOption|NSEventModifierFlagControl))){
+        _session.tapZoom((e.modifierFlags&NSEventModifierFlagShift)!=0);
+        [_overlay toast:_session.focusStep?[NSString stringWithFormat:@"Zoom   %.1f×    ·    ` cycles",_session.magnification()]:@"Normal view"];
+        _dirty=YES;return;
     }
     if(_scene.rig.navFocus&&_computer.enabled&&code==44){
         if((_session.review||_parked)&&_computer.task.active())return;
@@ -1503,7 +1599,7 @@ struct ParkedFlight {
     }
     if(_scene.rig.navFocus && !(e.modifierFlags&NSEventModifierFlagShift)){
         NSString* note=nil;
-        if(code==50||code==10){
+        if(grave&&(e.modifierFlags&NSEventModifierFlagOption)){
             _computer.enabled=!_computer.enabled;
             note=_computer.enabled?@"N1   ·   P changes page":@"Original map";
         }else if(_computer.enabled){
@@ -1529,7 +1625,15 @@ struct ParkedFlight {
     if((shifted&&(code==0||code==13||code==9||code==35))||
        code==15||code==14||code==16||code==18||code==19||code==20||code==21||
        code==22||code==23||code==26||code==28||code==25)return;
-    if(code<128)_session.keys[code]=true;
+    if(!(e.modifierFlags&NSEventModifierFlagControl)){
+        auto key=_session.flightKeyDown(code,e.modifierFlags&NSEventModifierFlagOption,shifted,e.isARepeat);
+        if(key!=Session::KeyResult::Other){
+            if(key==Session::KeyResult::Flap)
+                [_overlay toast:[NSString stringWithFormat:@"Flap   %+.0f°",ship::flapAngle(_session.ctrl.flap)/ship::rad]];
+            _dirty=YES;return;
+        }
+    }
+    if(code==11||code==44)_session.keys[code]=true;
     if(code==11&&!_session.review&&!_session.ended){
         _session.ctrl.brake=_session.airbrakeDemand();_dirty=YES;return;
     }
@@ -1571,7 +1675,6 @@ struct ParkedFlight {
             [self action:uiTow];
             return;
         }
-        s.keys[38]=false; // plain J is still the stick return switch
     }
     if(code==8&&d<0){[self action:uiCutaway];return;}
     if(code==3&&d<0){[self matchScreen];return;}
@@ -1593,9 +1696,6 @@ struct ParkedFlight {
         case 46:[self action:uiSound];break;
         case 9:[self action:uiVarioSwitch];break;
         case 34:if(d<0){s.losses=!s.losses;if(s.losses)s.stats=false;}else {s.losses=false;[self action:uiStats];}break;
-        case 6:s.tapZoom(d<0);
-            [_overlay toast:s.focusStep?[NSString stringWithFormat:@"Zoom   %.1f×    ·    Z cycles",s.magnification()]:@"Normal view"];
-            break;
         case 5:
             if(d<0){[self changeRenderer];[_overlay toast:_terrain.usingMetal?@"Metal":@"Software renderer"];}
             else [self action:uiGear];
@@ -1623,11 +1723,6 @@ struct ParkedFlight {
                 case 38:[self action:uiStick];[_overlay toast:s.spring?@"Gentle stick return":@"Stick holds position"];break;
                 case 3:[self action:uiAssist];[_overlay toast:@[@"Coordinated rudder",@"Reduced assistance",@"Manual rudder"][s.assist]];break;
                 case 12:s.ctrl.trim=0;[_overlay toast:@"Trim neutral"];break;
-                case 41:case 39:
-                    [self action:code==41?-uiStepBrake:uiStepBrake];break;
-                case 33:case 30:
-                    s.ctrl.flap=std::clamp(s.ctrl.flap+(code==33?-1:1),-1,3);
-                    [_overlay toast:[NSString stringWithFormat:@"Flap   %+.0f°",ship::flapAngle(s.ctrl.flap)/ship::rad]];break;
             }
     }
 }
@@ -1636,7 +1731,7 @@ struct ParkedFlight {
     if(_tests.automatic)return;
 #endif
     if(_lab.active){if(e.keyCode<128)_lab.held[e.keyCode]=false;_dirty=YES;return;}
-    if(e.keyCode<128)_session.keys[e.keyCode]=false;
+    _session.flightKeyUp(e.keyCode);
     if(e.keyCode==11&&!_session.review&&!_session.ended){_session.ctrl.brake=_session.airbrakeDemand();_dirty=YES;}
     if(e.keyCode==44)_dirty=YES;
 }
@@ -1719,8 +1814,10 @@ struct ParkedFlight {
     [appMenu addItemWithTitle:@"Quit South Downs" action:@selector(terminate:) keyEquivalent:@"q"];
     NSMenuItem *starts=[NSMenuItem new];[menu addItem:starts];
     NSMenu *flights=[[NSMenu alloc]initWithTitle:@"Flight"];starts.submenu=flights;
+    NSMenu *weather=[[NSMenu alloc]initWithTitle:@"Weather"];
+    [menu addItemWithTitle:@"Weather" action:nil keyEquivalent:@""].submenu=weather;
     NSMenuItem *graphics=[NSMenuItem new];[menu addItem:graphics];
-    NSMenu *render=[[NSMenu alloc]initWithTitle:@"Rendering"];graphics.submenu=render;
+    NSMenu *render=[[NSMenu alloc]initWithTitle:@"Display"];graphics.submenu=render;
     NSMenuItem *wi=[NSMenuItem new];[menu addItem:wi];NSMenu*wm=[[NSMenu alloc]initWithTitle:@"Window"];wi.submenu=wm;
     [wm addItemWithTitle:@"Minimise" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [wm addItemWithTitle:@"Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"].keyEquivalentModifierMask=NSEventModifierFlagCommand|NSEventModifierFlagControl;
@@ -1749,65 +1846,63 @@ struct ParkedFlight {
         return;
     }
 #endif
-    double width=std::min({area.size.width*.94,(area.size.height-40)*1.75,1480.});
-    NSRect r=NSMakeRect(0,0,width,width/1.75);
+    // Start at 16:9 for the native 1080p pilot. Resizing remains free.
+    double units=std::floor(std::min({area.size.width*.94/16.,(area.size.height-40)/9.,1480./16.}));
+    NSRect r=NSMakeRect(0,0,16*units,9*units);
     _window=[[NSWindow alloc]initWithContentRect:r styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable backing:NSBackingStoreBuffered defer:NO];
     _window.title=[NSString stringWithFormat:@"South Downs %@     /     Ridge flight",downsVersion];_window.releasedWhenClosed=NO;
     _window.delegate=self;_window.acceptsMouseMovedEvents=YES;_window.contentMinSize=NSMakeSize(820,500);
     _window.collectionBehavior=NSWindowCollectionBehaviorFullScreenPrimary;
     _root=[[FlightView alloc]initWithFrame:r];_window.contentView=_root;
-    NSMenuItem *quick=[render addItemWithTitle:@"Quick detail…" action:@selector(quickDetail:) keyEquivalent:@","];
-    quick.target=_root;
+    auto group=[](NSMenu* parent,NSString* name){
+        auto sub=[[NSMenu alloc]initWithTitle:name];
+        [parent addItemWithTitle:name action:nil keyEquivalent:@""].submenu=sub;
+        return sub;
+    };
+    auto setting=[&](NSMenu* parent,int tag,NSString* key){
+        auto item=[parent addItemWithTitle:[_root renderLabel:tag] action:@selector(renderAction:) keyEquivalent:key];
+        item.target=_root;item.tag=tag;
+        if(tag==26)item.keyEquivalentModifierMask=NSEventModifierFlagOption;
+    };
+    [render addItemWithTitle:@"Display settings…" action:@selector(quickDetail:) keyEquivalent:@","].target=_root;
     [render addItem:NSMenuItem.separatorItem];
-    NSArray *titles=@[@"Draw distance",@"Lower resolution",@"Raise resolution",@"Upscaling",@"Colour LUT",@"Flare",@"Haze",@"Load 3D LUT…",@"Restore rendering defaults",@"Camera, colour & lens…"];
+    setting(render,27,@"\\");setting(render,17,@"");
+    [render addItem:NSMenuItem.separatorItem];
+    auto presets=group(render,@"Detail presets");
+    for(int j:{20,21,22,23})setting(presets,j,@"");
+    auto models=group(render,@"Scenery & aircraft");
+    for(int j:{14,15,16,18,19,26})setting(models,j,j==26?@"p":@"");
+    auto scale=group(render,@"Range & resolution");
+    setting(scale,0,@"d");setting(scale,1,@"[");setting(scale,2,@"]");setting(scale,3,@"u");
+    [render addItem:NSMenuItem.separatorItem];
 #ifdef DOWNS_FLIGHT_TEST
-    NSString *colourKey=@"";
+    setting(render,9,@"");
 #else
-    NSString *colourKey=@"l";
+    setting(render,9,@"l");
 #endif
-    NSArray *keys=@[@"d",@"[",@"]",@"u",@"k",@"b",@"j",@"",@"",colourKey];
-    for(int i:{0,1,2,3,4,5,6,9,7,8}){
-        if(i==1||i==4||i==8)[render addItem:NSMenuItem.separatorItem];
-        NSMenuItem *entry=[render addItemWithTitle:titles[i] action:@selector(renderAction:) keyEquivalent:keys[i]];
-        entry.target=_root;entry.tag=i;
-        if(i==9){
-            NSMenu *camera=[[NSMenu alloc]initWithTitle:@"Camera preset"];
-            [render addItemWithTitle:@"Camera preset" action:nil keyEquivalent:@""].submenu=camera;
-            for(NSInteger j=24;j<=25;++j){
-                NSMenuItem *item=[camera addItemWithTitle:[_root renderLabel:j] action:@selector(renderAction:) keyEquivalent:@""];
-                item.target=_root;item.tag=j;
-            }
-        }
-        if(i==0){
-            NSMenu *presets=[[NSMenu alloc]initWithTitle:@"Scene detail"];
-            [render addItemWithTitle:@"Scene detail" action:nil keyEquivalent:@""].submenu=presets;
-            for(NSInteger j=20;j<=23;++j){
-                if(j==23)[presets addItem:NSMenuItem.separatorItem];
-                NSMenuItem *item=[presets addItemWithTitle:[_root renderLabel:j] action:@selector(renderAction:) keyEquivalent:@""];
-                item.target=_root;item.tag=j;
-            }
-            NSArray *detail=@[@"Ground crew",@"Local shadows",@"Pilot",@"Cloud detail",@"Ground traffic",@"Glider finish"];
-            for(NSInteger j=0;j<(NSInteger)detail.count;++j){
-                NSMenuItem *item=[render addItemWithTitle:detail[j] action:@selector(renderAction:) keyEquivalent:@""];
-                item.target=_root;item.tag=14+j;
-            }
-            NSMenuItem *ground=[render addItemWithTitle:@"Ground relief" action:@selector(renderAction:) keyEquivalent:@"p"];
-            ground.target=_root;ground.tag=26;ground.keyEquivalentModifierMask=NSEventModifierFlagOption;
-        }
-    }
-    NSMenu *exposure=[[NSMenu alloc]initWithTitle:@"Exposure"];
+    auto colour=group(render,@"Camera presets & effects");
+    setting(colour,24,@"");setting(colour,25,@"");
+    [colour addItem:NSMenuItem.separatorItem];
+    setting(colour,5,@"b");setting(colour,6,@"j");setting(colour,4,@"k");setting(colour,7,@"");
+    auto exposure=group(render,@"Exposure");
+    for(int i=0;i<4;i++)setting(exposure,10+i,@[@"",@"-",@"=",@"0"][i]);
     [render addItem:NSMenuItem.separatorItem];
-    [render addItemWithTitle:@"Exposure" action:nil keyEquivalent:@""].submenu=exposure;
-    for(int i=0;i<4;i++){
-        auto option=[exposure addItemWithTitle:@[@"Automatic exposure",@"Darken",@"Brighten",@"Reset compensation"][i]
-            action:@selector(renderAction:) keyEquivalent:@[@"",@"-",@"=",@"0"][i]];
-        option.target=_root;option.tag=10+i;
-    }
+    setting(render,8,@"");
     auto command=[&](NSMenu* m,NSString* title,int n){
         auto node=[m addItemWithTitle:title action:@selector(deckAction:) keyEquivalent:@""];
         node.target=_root;node.tag=n;
     };
+    command(weather,@"Weather visualiser…    W",uiOpenLab);
+    command(weather,@"Cloud base…",uiCloudBase);
     command(flights,@"Flight choices…",uiChoices);
+    NSMenu *startsMenu=[[NSMenu alloc]initWithTitle:@"Cloud flights"];
+    [flights addItemWithTitle:@"Cloud flights" action:nil keyEquivalent:@""].submenu=startsMenu;
+    for(int i=0;i<cloudflights::count;++i){
+        if(i==6)[startsMenu addItem:NSMenuItem.separatorItem];
+        NSString *name=[NSString stringWithUTF8String:cloudflights::starts[i].label];
+        NSMenuItem *item=[startsMenu addItemWithTitle:name action:@selector(cloudStart:) keyEquivalent:@""];
+        item.target=_root;item.tag=i;
+    }
     command(flights,@"Lasham · Local aerotow",uiLashamLocal);
     command(flights,@"Lasham · Southbound",uiLashamDowns);
     command(flights,@"Flight setup…",uiSetup);

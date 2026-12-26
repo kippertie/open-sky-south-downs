@@ -1,6 +1,7 @@
 inline float4 treeClip(float3 ray,constant Camera& cam){
     return float4(dot(ray,cam.right.xyz)/cam.right.w,dot(ray,cam.up.xyz)/cam.up.w,.045f,dot(ray,cam.forward.xyz));
 }
+template<bool clear>
 inline half4 groveColour(half4 tint,float3 ray,constant Camera& cam,texture2d<float> detailMap,
                           texture2d<float> castLight,texture2d<float> water,texture2d<float> depthCloud,
                           texture2d<float> nearHills,texture2d<float> farHills,texture2d<float> projection){
@@ -10,8 +11,8 @@ inline half4 groveColour(half4 tint,float3 ray,constant Camera& cam,texture2d<fl
     float visibility=hillLight(p,cam,nearHills,farHills,true).x;
     auto grade=skylight::summer(tint.r,tint.g,tint.b,d,true);
     float3 rgb=float3(grade.r,grade.g,grade.b);
-    if(cam.motion.z>0.f){
-        float cloudSun=beamAt(p,cam,castLight);
+    if(clear||cam.motion.z>0.f){
+        float cloudSun=clear?1.f:beamAt(p,cam,castLight);
         float direct=cloudSun*visibility;
         rgb=groundBackscatter(rgb,p,cam,direct,projection);
         auto k=skylight::outdoor(direct,cam.sun.z);
@@ -24,7 +25,7 @@ inline half4 groveColour(half4 tint,float3 ray,constant Camera& cam,texture2d<fl
         rgb=mix(linearLight(float3(air.r,air.g,air.b))*1.28f,rgb,aerialTransmission(d,p.z,glare,cam));
         float airPath=d;
         float2 uv=0.f;
-        if(cam.eye.z>500.f||p.z>500.f||cam.motion.z>=8.f||cam.breeze.extinction>0.f){
+        if(!clear&&(cam.eye.z>500.f||p.z>500.f||cam.motion.z>=8.f||cam.breeze.extinction>0.f)){
             float4 clip=treeClip(ray,cam);
             uv=.5f+float2(.5f,-.5f)*clip.xy/max(.045f,clip.w);
             float2 rg=depthCloud.sample(firstHit,uv,level(0.f)).rg;
@@ -33,9 +34,9 @@ inline half4 groveColour(half4 tint,float3 ray,constant Camera& cam,texture2d<fl
                 rgb=throughCloud(rgb,uv,water,ray/d,front,cam,projection,airPath);
             }
         }
-        rgb=scatterPath(rgb,ray/d,airPath,cam,castLight,nearHills,farHills);
-        rgb=scatterRain(rgb,uv,ray/d,d,cam,depthCloud,castLight,nearHills,farHills);
-        rgb=fogVolume(rgb,ray/d,airPath,cam);
+        rgb=scatterPath<clear>(rgb,ray/d,airPath,cam,castLight,nearHills,farHills);
+        if(!clear)rgb=scatterRain(rgb,uv,ray/d,d,cam,depthCloud,castLight,nearHills,farHills);
+        if(!clear)rgb=fogVolume(rgb,ray/d,airPath,cam);
     }else{
         rgb=groundBackscatter(rgb,p,cam,visibility,projection);
         rgb*=1.f-float3(.46f,.407f,.315f)*(1.f-visibility);
@@ -709,13 +710,14 @@ Sampled livePlant(Plant p,constant Frame& f,texture2d<float> grain,bool grid,flo
 }
 // pixel.z is 45 mm / camera depth in the pilot. Use the same atmosphere
 // above each leaf, hedge and ear as the surrounding hills and buildings.
+template<bool clear=false>
 inline float4 pilotLit(float4 c,float4 pixel,float depth,constant Camera& cam,
         texture2d<float> noise,texture2d<float> beam,texture2d<float> clouds,texture2d<float> cloudRange,
         texture2d<float> nearHills,texture2d<float> farHills,texture2d<float> projection,
         constant SlopeField& flow){
     float2 q=pixel.xy*cam.forward.w-float2(cam.right.w,cam.up.w);
     float3 ray=depth*(cam.forward.xyz+q.x*cam.right.xyz-q.y*cam.up.xyz);
-    float4 out=float4(groveColour(half4(c),ray,cam,noise,beam,clouds,cloudRange,nearHills,farHills,projection));
+    float4 out=float4(groveColour<clear>(half4(c),ray,cam,noise,beam,clouds,cloudRange,nearHills,farHills,projection));
     return slopeTint(float4(out.rgb,c.a),ray,cam,flow);
 }
 fragment Sampled projected(Plant p [[stage_in]],constant Frame& f [[buffer(0)]],texture2d<float> grain [[texture(0)]],constant Camera& flight [[buffer(1)]],texture2d<float> mapNoise [[texture(10)]],constant SlopeField& flow [[buffer(6)]],
@@ -723,6 +725,7 @@ fragment Sampled projected(Plant p [[stage_in]],constant Frame& f [[buffer(0)]],
         texture2d<float> nearHills [[texture(14)]],texture2d<float> farHills [[texture(16)]],texture2d<float> projection [[texture(31)]],
         texture2d<float> cloudRange [[texture(12)]],texture2d<float> hawthorn [[texture(15)]]){
     auto out=livePlant(p,f,grain,false,flight.sun.xyz);
+    if(!out.mask){discard_fragment();return out;}
     uint form=uint(f.terrain.z);
     if(form>=256u&&form%4u==1u&&p.meta.z>0){
         float2 st=float2(float(p.tag.x%37u)*.2137f,float(p.tag.x%17u)*.3143f);
@@ -736,6 +739,7 @@ fragment Sampled detail(Plant p [[stage_in]],constant Frame& f [[buffer(0)]],tex
         texture2d<float> nearHills [[texture(14)]],texture2d<float> farHills [[texture(16)]],texture2d<float> projection [[texture(31)]],
         texture2d<float> cloudRange [[texture(12)]],texture2d<float> hawthorn [[texture(15)]]){
     auto out=livePlant(p,f,grain,true,flight.sun.xyz);
+    if(!out.mask){discard_fragment();return out;}
     uint form=uint(f.terrain.z);
     if(form>=256u&&form%4u==1u&&p.meta.z>0){
         float2 st=float2(float(p.tag.x%37u)*.2137f,float(p.tag.x%17u)*.3143f);
@@ -760,9 +764,14 @@ struct Card {
 // Squared blend weights give the surviving variance of independent
 // detail. The low-frequency silhouettes are correlated and need no gain.
 float retained(float a){return a*a+(1-a)*(1-a);}
+// The bit grid and directional insets share a per-form buffer. Insets
+// include both sampled mip levels, with a bilinear and rounding guard.
+constant uint crownGridWords=7u*256u;
+constant uint crownCoverageWords=crownGridWords+7u*21u;
+inline uint4 crownInset(uint packed){return (uint4(packed)>>uint4(0,8,16,24))&255u;}
 vertex Card crown(uint id [[vertex_id]],uint i [[instance_id]],constant Frame& f [[buffer(0)]],
                   const device Region* reg [[buffer(1)]],const device Patch* patch [[buffer(2)]],
-                  const device Instance* sites [[buffer(4)]]){
+                  const device Instance* sites [[buffer(4)]],const device uint* coverageMap [[buffer(8)]]){
     Patch a=patch[i];Instance t=sites[a.id.y];
     Region r=reg[a.id.x];
     float2 q=corner(id);
@@ -781,6 +790,12 @@ vertex Card crown(uint id [[vertex_id]],uint i [[instance_id]],constant Frame& f
     float depth=dot(d,f.front.xyz);
     float px=radius*f.anim.x/max(.001f,depth);
     float w=max(radius,2.25f*depth/f.anim.x);
+    float fullRadius=r.tile.w>0?128.f:r.tile.z;
+    float mip=clamp(log2(max(.001f,fullRadius/max(2.25f,px)))-.27f,0.f,log2(fullRadius)-2.f);
+    float h=smoothstep(.15f,.85f,fract(yaw));
+    float support=smoothstep(9.f,38.f,px);
+    uint first=min(9u,uint(yaw));
+    uint coverageBase=crownCoverageWords*a.id.x;
     // Angular size is independent of head direction at the same eye.
     float anchor=smoothstep(34.f,55.f,radius*f.anim.x/centreDistance);
     if(anchor>0.f){
@@ -793,6 +808,25 @@ vertex Card crown(uint id [[vertex_id]],uint i [[instance_id]],constant Frame& f
         float pad=.064f+1.4f/px;
         q.x=q.x<0?max(-1.f,rect.x-pad):min(1.f,rect.z+pad);
         q.y=q.y<0?max(-1.f,-rect.w-pad):min(1.f,-rect.y+pad);
+        // Tighten the old all-direction rectangle only for the flat,
+        // depth-writing cards. A sentinel leaves tiny specks unchanged.
+        if(a.id.w!=~0u&&px>7.f){
+            uint base=uint(clamp(floor(mip+.06f*support),r.tile.w>0?2.f:0.f,6.f));
+            uint at=coverageBase+crownGridWords+base*21u;
+            uint next=(first+1u)%10u;
+            uint4 inset=min(crownInset(coverageMap[at+first]),crownInset(coverageMap[at+next]));
+            if(pitch>.02f){
+                inset=min(inset,crownInset(coverageMap[at+first+10u]));
+                inset=min(inset,crownInset(coverageMap[at+next+10u]));
+            }
+            // Allow two extra pixels around the sampled contour so
+            // per-sample raster coverage and derivatives remain stable.
+            float4 extent=1.f-float4(inset)/128.f+2.f/px;
+            if(all(inset<255u)){
+                q.x=(id&1u)?min(q.x,extent.z):max(q.x,-extent.x);
+                q.y=(id&2u)?min(q.y,extent.y):max(q.y,-extent.w);
+            }
+        }
     }
     float4 clip=project(d+(x*q.x+y*q.y)*w,f);
     // Put the raster bound at the nearest point of the enclosing sphere.
@@ -801,25 +835,20 @@ vertex Card crown(uint id [[vertex_id]],uint i [[instance_id]],constant Frame& f
     // sphere. Keep the near bound in front of the eye in that case.
     float radial=min(radius/centreDistance,.98f);
     clip.z/=1-radial;
-    float fullRadius=r.tile.w>0?128.f:r.tile.z;
-    float mip=clamp(log2(max(.001f,fullRadius/max(2.25f,px)))-.27f,0.f,log2(fullRadius)-2.f);
-    float h=smoothstep(.15f,.85f,fract(yaw));
     float elevation=smoothstep(.02f,.77f,pitch),pole=smoothstep(.77f,1.5708f,pitch);
     elevation=mix(elevation,smoothstep(.09f,.72f,pitch),anchor);
     pole=mix(pole,smoothstep(.86f,1.55f,pitch),anchor);
     float energy=retained(h)*retained(elevation)*(1-pole)*(1-pole)+pole*pole;
     float mixed=6.75f*a.mask.x*a.mask.x*(1-a.mask.x);
-    float support=smoothstep(9.f,38.f,px);
     // The pole is one rotated projection. Its detail is shared across
     // headings, so avoid counting it as independent texture twice.
     float gain=support*(.46f+1.15f*(rsqrt(energy)-1)+1.22f*mixed)*(1-.76f*pole*(1-pole));
-    // Bound all contributing directions, even at a blend endpoint.
-    // Pitch above .77 also samples a rotated pole and bypasses the test.
-    uint first=min(9u,uint(yaw));
-    uint pair=(1u<<first)|(1u<<((first+1u)%10u));
-    uint layers=pair|(pitch>=.02f?(pair<<10):0u);
+    // Only headings with nonzero weights can contribute. Above .77 the
+    // fragment checks the rotated pole separately.
+    uint pair=(h<1.f?(1u<<first):0u)|(h>0.f?(1u<<((first+1u)%10u)):0u);
+    uint layers=(pitch<.77f?pair:0u)|(pitch>.02f?(pair<<10):0u);
     // Shared sheets start at mip two. Per-form pages start at mip zero.
-    uint2 supportBits=uint2(7u*a.id.x*256u,layers);
+    uint2 supportBits=uint2(coverageBase,layers);
     return {clip,q*float2(1,-1),r.tile,float4(yaw,pitch,cos(az),sin(az)),a.mask,
             float4(mip,min(1.f,radius*radius/(w*w)),t.turn.z,depth),float2(gain,support),radial,float3(length(dir.xy),-dir.z,anchor),supportBits,uint2(a.id.x,uint(t.turn.w))};
 }
@@ -829,23 +858,32 @@ float4 fetchTile(texture2d_array<float> img,float2 delta,float4 tile,uint layer,
     float2 uv=(tile.xy+clamp(delta*tile.z,-bound,bound))/float(img.get_width());
     return img.sample(clamped,uv,layer,level(mip));
 }
+// Colour, relief and contrast use the same adjacent views. Calculate
+// one clamped coordinate for each footprint and skip zero-weight slices.
+inline float4 headingPair(texture2d_array<float> images,float2 uv,uint i,uint j,float w,float m){
+    if(w<=0.f)return images.sample(clamped,uv,i,level(m));
+    if(w>=1.f)return images.sample(clamped,uv,j,level(m));
+    return mix(images.sample(clamped,uv,i,level(m)),images.sample(clamped,uv,j,level(m)),w);
+}
 float4 directional(Card a,texture2d_array<float> images,float m){
     float4 az=a.axes;
     uint i=min(9u,uint(az.x)),j=(i+1)%10;
     float w=smoothstep(.15f,.85f,fract(az.x));
-    float4 c=0;
-    if(az.y<.77){
-        c=mix(fetchTile(images,a.uv,a.tile,i,m),fetchTile(images,a.uv,a.tile,j,m),w);
+    if(a.tile.w>0){
+        uint base=uint(a.tile.w)-1u;
+        i+=base;j+=base;m=max(0.f,m-2.f);
     }
-    if(az.y>.02){
-        float4 b=mix(fetchTile(images,a.uv,a.tile,i+10,m),fetchTile(images,a.uv,a.tile,j+10,m),w);
-        c=mix(c,b,smoothstep(.02f,.77f,az.y));
+    float bound=a.tile.z-.5f*exp2(ceil(m));
+    float2 uv=(a.tile.xy+clamp(a.uv*a.tile.z,-bound,bound))/float(images.get_width());
+    if(az.y<=.02f)return headingPair(images,uv,i,j,w,m);
+    float4 b=headingPair(images,uv,i+10u,j+10u,w,m);
+    if(az.y<.77f)return mix(headingPair(images,uv,i,j,w,m),b,smoothstep(.02f,.77f,az.y));
+    if(az.y>.77f){
+        float2 pole=float2(dot(a.uv,az.zw),dot(a.uv,float2(-az.w,az.z)));
+        float layerMip=a.tile.w>0?m+2.f:m;
+        return mix(b,fetchTile(images,pole,a.tile,20,layerMip),smoothstep(.77f,1.5708f,az.y));
     }
-    if(az.y>.77){
-        float2 uv=float2(dot(a.uv,az.zw),dot(a.uv,float2(-az.w,az.z)));
-        c=mix(c,fetchTile(images,uv,a.tile,20,m),smoothstep(.77f,1.5708f,az.y));
-    }
-    return c;
+    return b;
 }
 // Orthographic solar projection into the ground-light tiles. Use the
 // permanent 21-view atlas even when a finer tree enters the camera frustum.
@@ -946,7 +984,11 @@ inline float guideAt(texture2d_array<float> guide,CrownRay r,float2 at,uint slic
     float2 uv=r.sheet+clamp(at,-.96875f,.96875f)*.125f;
     return 2.f*guide.sample(clamped,uv,r.first+slice,level(0.f)).r-1.f;
 }
-inline void addView(thread CrownHit& out,Card a,CrownRay r,uint slice,float weight,
+inline bool crownOccupied(const device uint* coverageMap,Card a,uint slice,uint cell,float mip){
+    uint base=uint(clamp(floor(mip),a.tile.w>0?2.f:0.f,6.f));
+    return (coverageMap[a.supportBits.x+base*256u+cell]&(1u<<slice))!=0u;
+}
+inline void addView(thread CrownHit& out,Card a,CrownRay r,uint slice,float weight,const device uint* coverageMap,
                     texture2d_array<float> images,texture2d_array<float> relief,texture2d_array<float> guide,texture2d<float> hawthorn){
     if(weight<=0.f)return;
     float2 cs=compass[slice%10u];
@@ -969,10 +1011,19 @@ inline void addView(thread CrownHit& out,Card a,CrownRay r,uint slice,float weig
     z=guideAt(guide,r,first,slice);
     float2 st=mix(start,p.xy+v.xy*((z-p.z)*inv),strength);
     if(any(abs(st)>1.f))return;
-    float m=crownMip(a);
+    float m=crownMip(a),bandMip=min(4.f,a.power.x+2.3f);
+    // Reprojection changes the footprint. Test the corrected coordinates
+    // for this heading, retaining coarse colour when only that mip hits.
+    uint2 bin=uint2(clamp(floor((st+1.f)*8.f),0.f,15.f));
+    uint cell=bin.y*16u+bin.x;
+    if(!crownOccupied(coverageMap,a,slice,cell,m)){
+        if(crownOccupied(coverageMap,a,slice,cell,bandMip))
+            if(a.recovery.x>0.f)out.band+=weight*fetchTile(images,st,a.tile,slice,bandMip);
+        return;
+    }
     float4 c=fetchTile(images,st,a.tile,slice,m);
     // A coarse sample can still contain foliage at an empty fine texel.
-    out.band+=weight*fetchTile(images,st,a.tile,slice,min(4.f,a.power.x+2.3f));
+    if(a.recovery.x>0.f)out.band+=weight*fetchTile(images,st,a.tile,slice,bandMip);
     if(c.a<=0.f)return;
     float depth=fetchTile(relief,st,a.tile,slice,m).r;
     float signedDepth=2.f*depth-c.a;
@@ -986,7 +1037,7 @@ inline void addView(thread CrownHit& out,Card a,CrownRay r,uint slice,float weig
         out.stipple+=weight*c.a*noise;
     }
 }
-inline CrownHit traceCrown(Card a,uint form,float shrubMip,texture2d_array<float> images,
+inline CrownHit traceCrown(Card a,uint form,float shrubMip,const device uint* coverageMap,texture2d_array<float> images,
                   texture2d_array<float> relief,texture2d_array<float> guide,texture2d<float> hawthorn){
     float2 cs=a.axes.zw;
     float3 right=float3(cs,0);
@@ -1000,11 +1051,13 @@ inline CrownHit traceCrown(Card a,uint form,float shrubMip,texture2d_array<float
     high=mix(high,smoothstep(.09f,.72f,a.axes.y),a.tilt.z);
     top=mix(top,smoothstep(.86f,1.55f,a.axes.y),a.tilt.z);
     CrownHit hit={};
-    addView(hit,a,r,i,(1-h)*(1-high),images,relief,guide,hawthorn);
-    addView(hit,a,r,j,h*(1-high),images,relief,guide,hawthorn);
-    addView(hit,a,r,i+10u,(1-h)*(high-top),images,relief,guide,hawthorn);
-    addView(hit,a,r,j+10u,h*(high-top),images,relief,guide,hawthorn);
-    addView(hit,a,r,20u,top,images,relief,guide,hawthorn);
+    // All fragments of a crown use the same pair of headings. Keep
+    // the refracted trace in one loop rather than five copies.
+    float ws[5]={(1-h)*(1-high),h*(1-high),(1-h)*(high-top),h*(high-top),top};
+    uint ids[5]={i,j,i+10u,j+10u,20u};
+    #pragma clang loop unroll(disable)
+    for(uint k=0;k<5;k++)
+        if(ws[k]>0.f)addView(hit,a,r,ids[k],ws[k],coverageMap,images,relief,guide,hawthorn);
     return hit;
 }
 
@@ -1028,7 +1081,7 @@ float4 shadeCrown(Card a,constant Frame& f,float4 c,float4 low){
 float4 canopyValue(Card a,constant Frame& f,texture2d_array<float> images,thread float& opacity){
     float4 c=directional(a,images,crownMip(a));
     opacity=c.a;
-    if(c.a<.012f)discard_fragment();
+    if(c.a<.012f)return float4(0);
     float4 low=0;
     if(a.recovery.x>0)low=directional(a,images,min(4.f,a.power.x+2.3f));
     return shadeCrown(a,f,c,low);
@@ -1054,7 +1107,7 @@ fragment ColourDepth identifyCard(Card a [[stage_in]],constant Frame& f [[buffer
     coverage(a.position.xy,a.mask.xy);
     float opacity;
     float4 c=canopyValue(a,f,images,opacity);
-    if(c.a<.16f)discard_fragment();
+    if(c.a<.16f){discard_fragment();return {float4(0),0.f};}
     return {float4(-float(a.tag.x+1),float(a.tag.y+1),a.uv),crownDepth(a,relief,opacity)};
 }
 struct SampledCrown {
@@ -1066,7 +1119,7 @@ struct SampledCrown {
 // fallbacks. Specialise only when the whole draw is below the existing
 // 34-pixel angular threshold. Both paths keep the same directional depth,
 // mip recovery, coverage, atmospheric light and wind.
-template<bool mayTrace>
+template<bool mayTrace,bool clear>
 fragment SampledCrown crownSample(Card a [[stage_in]],constant Frame& f [[buffer(0)]],
                         texture2d_array<float> images [[texture(1)]],texture2d_array<float> relief [[texture(3)]],constant Camera& flight [[buffer(1)]],texture2d<float> mapNoise [[texture(10)]],constant SlopeField& flow [[buffer(6)]],
         texture2d<float> beam [[texture(9)]],texture2d<float> clouds [[texture(7)]],
@@ -1083,17 +1136,23 @@ fragment SampledCrown crownSample(Card a [[stage_in]],constant Frame& f [[buffer
         float width=max(length(dfdx(a.uv)),length(dfdy(a.uv)));
         shrubMip=log2(max(1.f,width*1.41f*float(hawthorn.get_width())));
     }
-    if(a.tilt.z==0.f && a.axes.y<.77f && !thorn){
+    if(a.tilt.z==0.f){
         uint base=uint(clamp(floor(crownMip(a)),a.tile.w>0?2.f:0.f,6.f));
         uint2 cell=uint2(clamp(floor((a.uv+1.f)*8.f),0.f,15.f));
         uint bits=coverageMap[a.supportBits.x+base*256u+cell.y*16u+cell.x];
-        if((bits&a.supportBits.y)==0u){
+        bool occupied=(bits&a.supportBits.y)!=0u;
+        if(!occupied&&a.axes.y>.77f){
+            float2 pole=float2(dot(a.uv,a.axes.zw),dot(a.uv,float2(-a.axes.w,a.axes.z)));
+            uint2 polarCell=uint2(clamp(floor((pole+1.f)*8.f),0.f,15.f));
+            occupied=(coverageMap[a.supportBits.x+base*256u+polarCell.y*16u+polarCell.x]&(1u<<20u))!=0u;
+        }
+        if(!occupied){
             discard_fragment();
             return {float4(0),0u,0.f};
         }
     }
     uint mask=a.mask.x==0.f&&a.mask.y==1.f?15u:sampleInterval(a.position.xy,a.mask.xy);
-    if(!mask)discard_fragment();
+    if(!mask){discard_fragment();return {float4(0),0u,0.f};}
     float stipple=0;
     float4 c;
     float z;
@@ -1105,15 +1164,17 @@ fragment SampledCrown crownSample(Card a [[stage_in]],constant Frame& f [[buffer
             discard_fragment();
             return {float4(0),0u,0.f};
         }
-        CrownHit hit=traceCrown(a,recipe,shrubMip,images,relief,guide,hawthorn);
-        if(hit.colour.a<.012f)discard_fragment();
+        CrownHit hit=traceCrown(a,recipe,shrubMip,coverageMap,images,relief,guide,hawthorn);
+        if(hit.colour.a<.012f){discard_fragment();return {float4(0),0u,0.f};}
         float offset=clamp(hit.surface/max(.012f,hit.colour.a),-1.f,1.f);
         z=a.position.z*((1-a.angularRadius)/(1-offset*a.angularRadius));
         c=shadeCrown(a,f,hit.colour,hit.band);
+        if(c.a<=0.f){discard_fragment();return {float4(0),0u,0.f};}
         if(thorn)stipple=hit.stipple/max(.012f,hit.colour.a);
     }else{
         float opacity;
         c=canopyValue(a,f,images,opacity);
+        if(opacity<.012f||c.a<=0.f){discard_fragment();return {float4(0),0u,0.f};}
         z=crownDepth(a,relief,opacity);
     }
     if(thorn){
@@ -1123,30 +1184,46 @@ fragment SampledCrown crownSample(Card a [[stage_in]],constant Frame& f [[buffer
         }
         c.rgb*=1+.43f*stipple;
     }
-    c=pilotLit(c,a.position,a.power.w,flight,mapNoise,beam,clouds,cloudRange,nearHills,farHills,projection,flow);
+    c=pilotLit<clear>(c,a.position,a.power.w,flight,mapNoise,beam,clouds,cloudRange,nearHills,farHills,projection,flow);
     return {c,mask,z};
 }
-template [[host_name("canopy")]] fragment SampledCrown crownSample<true>(
+template [[host_name("canopy")]] fragment SampledCrown crownSample<true,false>(
     Card,constant Frame&,texture2d_array<float>,texture2d_array<float>,constant Camera&,
     texture2d<float>,constant SlopeField&,texture2d<float>,texture2d<float>,texture2d<float>,
     texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d_array<float>,const device uint*);
-template [[host_name("distantCanopy")]] fragment SampledCrown crownSample<false>(
+template [[host_name("distantCanopy")]] fragment SampledCrown crownSample<false,false>(
+    Card,constant Frame&,texture2d_array<float>,texture2d_array<float>,constant Camera&,
+    texture2d<float>,constant SlopeField&,texture2d<float>,texture2d<float>,texture2d<float>,
+    texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d_array<float>,const device uint*);
+template [[host_name("clearNear")]] fragment SampledCrown crownSample<true,true>(
+    Card,constant Frame&,texture2d_array<float>,texture2d_array<float>,constant Camera&,
+    texture2d<float>,constant SlopeField&,texture2d<float>,texture2d<float>,texture2d<float>,
+    texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d_array<float>,const device uint*);
+template [[host_name("clearFar")]] fragment SampledCrown crownSample<false,true>(
     Card,constant Frame&,texture2d_array<float>,texture2d_array<float>,constant Camera&,
     texture2d<float>,constant SlopeField&,texture2d<float>,texture2d<float>,texture2d<float>,
     texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d_array<float>,const device uint*);
 // Resolve tiny projected footprints by conserving premultiplied colour.
 // The root is 256 texels wide, so level 6 contains a 4x4 integral.
-fragment ColourDepth speck(Card a [[stage_in]],constant Frame& f [[buffer(0)]],
+template<bool clear>
+fragment ColourDepth speckSample(Card a [[stage_in]],constant Frame& f [[buffer(0)]],
                        texture2d_array<float> images [[texture(1)]],constant Camera& flight [[buffer(1)]],texture2d<float> mapNoise [[texture(10)]],constant SlopeField& flow [[buffer(6)]],
         texture2d<float> beam [[texture(9)]],texture2d<float> clouds [[texture(7)]],
         texture2d<float> nearHills [[texture(14)]],texture2d<float> farHills [[texture(16)]],texture2d<float> projection [[texture(31)]],
         texture2d<float> cloudRange [[texture(12)]],texture2d<float> hawthorn [[texture(15)]]){
     float opacity;
     float4 c=canopyValue(a,f,images,opacity);
+    if(opacity<.012f){discard_fragment();return {float4(0),0.f};}
     // This blend only reads depth. Undo the near bound without a relief lookup.
-    c=pilotLit(c,a.position,a.power.w,flight,mapNoise,beam,clouds,cloudRange,nearHills,farHills,projection,flow);
+    c=pilotLit<clear>(c,a.position,a.power.w,flight,mapNoise,beam,clouds,cloudRange,nearHills,farHills,projection,flow);
     return {float4(c.rgb*c.a,c.a),a.position.z*(1-a.angularRadius)};
 }
+template [[host_name("speck")]] fragment ColourDepth speckSample<false>(
+    Card,constant Frame&,texture2d_array<float>,constant Camera&,texture2d<float>,constant SlopeField&,
+    texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>);
+template [[host_name("blueSpeck")]] fragment ColourDepth speckSample<true>(
+    Card,constant Frame&,texture2d_array<float>,constant Camera&,texture2d<float>,constant SlopeField&,
+    texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>,texture2d<float>);
 float ripple(float2 p,float t){
     return sin(dot(p,float2(.73f,.43f))-2.2f*t+.52f*sin(p.y*.67f-.76f*t));
 }

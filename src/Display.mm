@@ -1,6 +1,7 @@
 #import "Display.h"
 #import "Shader.h"
 #include "SceneryIndex.hpp"
+#include "Aircraft.hpp"
 #include "CockpitAtlas.hpp"
 #import <MetalKit/MetalKit.h>
 #import <simd/simd.h>
@@ -14,8 +15,8 @@
 #include "FlightTestMetal.hpp"
 #endif
 static std::atomic<double> gpuTime{0};
-struct Camera { simd_float4 eye,right,up,forward,motion,centre,part[5],sun; elements::Breeze breeze; elements::Airways trafficSky; simd_float4 render,airOrigin,tug; };
-static_assert(sizeof(Camera)==3856,"Camera uniform layout");
+struct Camera { simd_float4 eye,right,up,forward,motion,centre,part[5],sun; elements::Breeze breeze; elements::Airways trafficSky; simd_float4 render,airOrigin,tug,cloudLight; };
+static_assert(sizeof(Camera)==3872,"Camera uniform layout");
 static_assert(sizeof(Vertex)==40,"Metal vertex stride");
 static id<MTLTexture> texture(id<MTLDevice>d,id<MTLCommandQueue>q,const Image&a,int levels=0,const std::vector<uint8_t>* surfaces=nullptr) {
     if(a.w<1||a.h<1)return nil;
@@ -57,9 +58,10 @@ static id<MTLTexture> texture(id<MTLDevice>d,id<MTLCommandQueue>q,const Image&a,
 #include "CabinReflection.hpp"
 static id<MTLRenderPipelineState> program(id<MTLDevice>d,id<MTLLibrary> l,NSString*v,NSString*f,NSUInteger samples){
     MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
-    p.vertexFunction=[l newFunctionWithName:v];p.fragmentFunction=[l newFunctionWithName:f];
-    if(!p.vertexFunction||!p.fragmentFunction)return nil;
+    p.vertexFunction=[l newFunctionWithName:v];if(f)p.fragmentFunction=[l newFunctionWithName:f];
+    if(!p.vertexFunction||(f&&!p.fragmentFunction))return nil;
     p.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA16Float;
+    if(!f)p.colorAttachments[0].writeMask=MTLColorWriteMaskNone;
     if([f isEqualToString:@"glassColour"]||[f isEqualToString:@"driftColour"]){
         auto a=p.colorAttachments[0];
         a.blendingEnabled=YES;
@@ -144,13 +146,14 @@ struct SceneryJob {
     std::vector<pilotveg::Filter> _filters;
     size_t _layerCounts[reach::slots*3];
     id<MTLCommandQueue> _q;
-    id<MTLBuffer> _handIndices,_stationIndices;
+    id<MTLBuffer> _handIndices,_stationIndices,_bodyOrder[2];
 #ifdef DOWNS_FRAME_METRICS
     id _staticSet;
     BOOL _flightActive,_residencyBlocked;
     double _requestedMiB;
 #endif
-    id<MTLRenderPipelineState> _skyProg,_driftProg,_mapProg,_landProg,_glassProg,_terrainProg,_pilotProg;
+    id<MTLRenderPipelineState> _skyProg,_blueProg,_driftProg,_mapProg,_landProg,_glassProg,_terrainProg,_pilotProg;
+    id<MTLRenderPipelineState> _inlandProg,_eastProg,_clearInland,_depthOnly;
     id<MTLDepthStencilState> _depth,_driftDepth,_skyDepth;
     chanctonbury::Tiles _tiles;
     GardenBake _gardens;
@@ -245,17 +248,26 @@ struct SceneryJob {
     NSError *error=nil;
     NSString* src=downsShader(NSBundle.mainBundle.resourcePath,&error);
     if(!src)return NO;
-    id<MTLLibrary> lib=[d newLibraryWithSource:src options:nil error:&error];
+    // Keep the shared staticScene clip calculation invariant between
+    // the depth-only pipeline and its equal-depth colour resolve.
+    MTLCompileOptions *options=[MTLCompileOptions new];
+    options.preserveInvariance=YES;
+    id<MTLLibrary> lib=[d newLibraryWithSource:src options:options error:&error];
     if(!lib){NSLog(@"Shader %@",error);return NO;}
     if(!_hills.prepare(d,lib,s.land)||!_camera.prepare(d)||!_airframe.prepare(d,lib)||!_reflections.prepare(d,lib))return NO;
     if(!_cast.prepare(d,lib))return NO;
     _driftProg=program(d,lib,@"driftVertex",@"driftColour",self.sampleCount);
     _skyProg=program(d,lib,@"canopySky",@"skyColour",self.sampleCount);
+    _blueProg=program(d,lib,@"canopySky",@"blueSky",self.sampleCount);
     _mapProg=program(d,lib,@"staticScene",@"landColour",self.sampleCount);
     _landProg=program(d,lib,@"landscape",@"landColour",self.sampleCount);
     _glassProg=program(d,lib,@"glassVertex",@"glassColour",self.sampleCount);
     _pilotProg=program(d,lib,@"landscape",@"pilotColour",self.sampleCount);
     _terrainProg=program(d,lib,@"staticScene",@"terrainColour",self.sampleCount);
+    _depthOnly=program(d,lib,@"staticScene",nil,self.sampleCount);
+    _inlandProg=program(d,lib,@"staticScene",@"inlandColour",self.sampleCount);
+    _clearInland=program(d,lib,@"staticScene",@"clearInland",self.sampleCount);
+    _eastProg=program(d,lib,@"staticScene",@"eastColour",self.sampleCount);
     if(!_driftProg||!_skyProg||!_mapProg||!_landProg||!_glassProg||!_pilotProg||!_terrainProg)return NO;
     auto ds=[MTLDepthStencilDescriptor new];ds.depthWriteEnabled=YES;ds.depthCompareFunction=MTLCompareFunctionGreater;
     _depth=[d newDepthStencilStateWithDescriptor:ds];
@@ -336,6 +348,12 @@ struct SceneryJob {
     _handIndices=[d newBufferWithBytes:order.data() length:order.size()*sizeof(uint16_t)
                                     options:MTLResourceStorageModeShared];
     s.indexedHands=_handIndices!=nil;
+    for(int k=0;k<2;k++){
+        auto order=exteriorOrder(k?&s.pilotFace:nullptr);
+        _bodyOrder[k]=[d newBufferWithBytes:order.data() length:order.size()*sizeof(uint32_t)
+                            options:MTLResourceStorageModeShared];
+    }
+    s.hands.indexExterior=_bodyOrder[0]&&_bodyOrder[1];
     auto bank=s.stationIndices();
     if(!bank.empty())_stationIndices=[d newBufferWithBytes:bank.data() length:bank.size()*sizeof(uint16_t)
                                                  options:MTLResourceStorageModeShared];
@@ -469,10 +487,11 @@ struct SceneryJob {
     float renderScale=s.look.percent()*.01f;
     pixelWidth=std::max(1,int(roundf(pixelWidth*renderScale)));
     pixelHeight=std::max(1,int(roundf(pixelHeight*renderScale)));
-    const int baseWidth=s.quality.settings().clouds;
-    // High detail follows the existing adaptive ladder. A busy frame
-    // can still reduce cloud resolution without changing the weather.
+    // Weather keeps its full sampling grid through every range adjustment.
+    constexpr int baseWidth=graphics::levels[0].clouds;
+    _kernel.nimbus=s.nimbusClouds;
     _kernel.detailed=s.fineClouds;
+    _kernel.clearHaze=s.clearHaze;
     const int width=(_kernel.attempted&&!_kernel.pipeline)?256:
                     s.fineClouds?std::min(1024,baseWidth*3/2):baseWidth;
     auto& wx=_lighting?*_lighting:soaring::frame(s,pixelWidth,pixelHeight,width,true);
@@ -523,7 +542,7 @@ struct SceneryJob {
                     if(!water||!range){weather=false;water=range=_detail;}
                 }
                 if(weather){
-                    soaring::renderVolume(v,aspect,wx.cells,wx.colour,wx.range);
+                    soaring::renderVolume(v,aspect,wx.cells,wx.colour,wx.range,s.clearHaze);
                     upload(water,wx.colour);upload(range,wx.range);
                 }
             }
@@ -616,7 +635,14 @@ struct SceneryJob {
         cam.motion=simd_make_float4(wx.west,wx.south,mode,wx.beam);
     }
     cam.sun=simd_make_float4(v.sun.x,v.sun.y,v.sun.z,1.f/v.sun.depth());
-    cam.render={s.quality.range,s.look.density(),water.pixelFormat==MTLPixelFormatRGBA16Float?1.f:0.f,0.f};
+    cam.render={s.quality.range,s.clearHaze?0.f:s.look.density(),water.pixelFormat==MTLPixelFormatRGBA16Float?1.f:0.f,0.f};
+    // DayFrame::light pre-fills the entire atlas with 255. Only
+    // footprints can change it, even when cloud visibility is disabled.
+    // Preserve the <0.5 test for the portable receiver format.
+    if(weather&&wx.footprints.empty())cam.render.z=cam.render.z>.5f?2.f:-1.f;
+    // The droplet response is proportional to the local illumination
+    // of a Nimbus volume. The release and portable paths keep their scale.
+    cam.cloudLight.x=weather&&cam.render.z>.5f&&_kernel.nimbus&&_kernel.palette.pipeline?1.f:0.f;
     cam.breeze=s.breeze;cam.trafficSky=s.trafficSky;
     cam.centre=vec(s.shadow.centre,float(self.sampleCount));
     _cast.bake(s,cmd,_depth,cam);
@@ -656,7 +682,7 @@ struct SceneryJob {
     _cast.bakeTraffic(s,cmd,_depth,cam,dynamic,s.land.height(cam.eye.x,cam.eye.y),_stationIndices);
     cam.airOrigin=vec(s.airOrigin,0.f);
     size_t handBase=s.rig.mode==ViewMode::Pilot?total-s.nearbyGlass.size()-s.cabin[2].size():s.moving.size();
-    const AirframeDraw faces{_handIndices,handBase,s.hands};
+    const AirframeDraw faces{_handIndices,handBase,s.hands,_bodyOrder[s.hands.exterior.portrait]};
     _airframe.bake(cmd,_depth,cam,dynamic,s.moving.size(),glassStart,
                    s.rig.mode==ViewMode::Pilot && s.cockpit,faces);
     auto h=s.rig.head;
@@ -700,14 +726,27 @@ struct SceneryJob {
     [en setFragmentTexture:beam atIndex:9];
     [en setDepthStencilState:_depth];
     [en setFragmentTexture:_airframe.map atIndex:15];
+    // No optical volume, projected shadow, rain or fog to sample.
+    // Keep the normal pipelines available across weather changes.
+    bool clearAir=weather&&wx.cells.empty()&&wx.footprints.empty()&&
+                  cam.motion.z>0.f&&cam.motion.z<8.f&&cam.breeze.extinction<=0.f;
+    _growth->gpu.clearAir=clearAir;
     if(dynamic&&glassStart>lateCount){
         [en setRenderPipelineState:_pilotProg];
         [en setVertexBuffer:dynamic offset:0 atIndex:0];
         faces.draw(en,lateCount,glassStart);
     }
+    // Establish the original terrain depth before depth-writing
+    // vegetation. Only defer the colour of fully opaque inland batches
+    // under clear skies. Each 4x sample in a gap gets the same surface.
+    struct LandSpan { size_t page,base,n; };
+    std::vector<LandSpan> deferred;
     id<MTLRenderPipelineState> active=nil;
-    auto selectMap=[&](bool terrain){
+    const bool haveRegion=_regional.width==10800;
+    auto selectMap=[&](int terrain){
         auto next=terrain?_terrainProg:_mapProg;
+        if(terrain==Piece::Inland&&_inlandProg)next=clearAir&&_clearInland?_clearInland:_inlandProg;
+        if(terrain==Piece::East&&_eastProg&&haveRegion)next=_eastProg;
         if(active!=next){[en setRenderPipelineState:next];active=next;}
     };
     size_t bound=SIZE_MAX;
@@ -719,7 +758,10 @@ struct SceneryJob {
 #ifdef DOWNS_FRAME_METRICS
         if(measure)measure->coreDrawn+=n;
 #endif
-        selectMap(p.opaqueTerrain);
+        if(_depthOnly&&_clearInland&&clearAir&&p.opaqueTerrain==Piece::Inland){
+            deferred.push_back({page,base,n});
+            if(active!=_depthOnly){[en setRenderPipelineState:_depthOnly];active=_depthOnly;}
+        }else selectMap(p.opaqueTerrain);
         if(bound!=page){[en setVertexBuffer:_world[page] offset:0 atIndex:0];bound=page;}
         [en drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:n indexType:MTLIndexTypeUInt32
                       indexBuffer:_indices[page] indexBufferOffset:base*sizeof(uint32_t)];
@@ -746,7 +788,10 @@ struct SceneryJob {
 #ifdef DOWNS_FRAME_METRICS
                 if(measure)measure->districtDrawn+=_layerCounts[at];
 #endif
-                selectMap(j==0);
+                // Reach relief includes a vertical skirt and height morph.
+                // Neither changes XY beyond the owning 600 m square.
+                selectMap(j==0?Piece::terrainFor(page->x,page->y,page->x+reach::size,page->y+reach::size)
+                              :Piece::Mixed);
                 [en setVertexBuffer:_nearby[at] offset:0 atIndex:0];
                 if(_localIndices[at])
                     [en drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:_layerCounts[at] indexType:MTLIndexTypeUInt32
@@ -766,14 +811,41 @@ struct SceneryJob {
     // Reverse depth clears to zero. Only uncovered samples still equal
     // zero, including between leaves. Shade those before blending glass.
     [en setDepthStencilState:_skyDepth];
-    [en setRenderPipelineState:_skyProg];
+    [en setRenderPipelineState:clearAir&&_blueProg?_blueProg:_skyProg];
     [en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     // TreeLab resolves its own distant subpixel silhouettes with blending.
     // Draw after the sky, using the pilot's existing reverse depth buffer.
     [en setFragmentTexture:_detail atIndex:10];
     [en setFragmentTexture:range atIndex:12];
     _growth->gpu.beginPlants(int(slot));
-    _growth->draw(en);
+    _growth->draw(en,[&](){
+        if(deferred.empty())return;
+        // Restore the bindings changed by the tree pass. The same vertex
+        // entry point, buffers and collapse factors reproduce the depths.
+        // Equal (the existing sky state) tests each sample without writes.
+        [en setVertexBytes:&cam length:sizeof(cam) atIndex:1];
+        [en setVertexBytes:&facadeInv2 length:sizeof(facadeInv2) atIndex:4];
+        [en setFragmentTexture:_ground atIndex:0];
+        [en setFragmentTexture:_sky atIndex:1];
+        [en setFragmentTexture:(_dials?:_detail) atIndex:3];
+        [en setFragmentTexture:_woodland atIndex:4];
+        [en setFragmentTexture:_cultivation atIndex:10];
+        [en setFragmentTexture:(_survey?:_detail) atIndex:12];
+        [en setFragmentTexture:_airframe.map atIndex:15];
+        [en setDepthStencilState:_skyDepth];
+        [en setRenderPipelineState:_clearInland];
+        size_t last=SIZE_MAX;
+        for(auto p:deferred){
+            if(last!=p.page){[en setVertexBuffer:_world[p.page] offset:0 atIndex:0];last=p.page;}
+            [en drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:p.n indexType:MTLIndexTypeUInt32
+                          indexBuffer:_indices[p.page] indexBufferOffset:p.base*sizeof(uint32_t)];
+        }
+        // Resume with the original premultiplied speck pass.
+        [en setFragmentTexture:_growth->run.map.guide.planes atIndex:4];
+        [en setFragmentTexture:_detail atIndex:10];
+        [en setFragmentTexture:range atIndex:12];
+        [en setFragmentTexture:_growth->shrub atIndex:15];
+    });
     [en setVertexBytes:&cam length:sizeof(cam) atIndex:1];
     [en setFragmentTexture:_ground atIndex:0];
     [en setFragmentTexture:_sky atIndex:1];
@@ -855,7 +927,19 @@ struct SceneryJob {
         double ms=(b.GPUEndTime-b.GPUStartTime)*1000.;
         if(ms>0&&ms<500)gpuTime.store(.9*gpuTime.load()+.1*ms);
     }];
-    [cmd presentDrawable:drawable];
+    if(auto delivery=s.delivery){
+        ++delivery->queued;
+        [drawable addPresentedHandler:^(id<MTLDrawable> surface){
+            const double t=surface.presentedTime;
+            dispatch_async(dispatch_get_main_queue(),^{delivery->presented(t);});
+        }];
+    }
+    // The display link sets the 30 Hz rate. On a 60 Hz display this
+    // guard rules out a one-refresh flash without pushing small amounts
+    // of timestamp jitter over the two-refresh boundary. It also avoids
+    // dropping a late frame to catch a stale absolute presentation time.
+    if(s.pacePresentation)[cmd presentDrawable:drawable afterMinimumDuration:.022];
+    else [cmd presentDrawable:drawable];
 #ifdef DOWNS_FRAME_METRICS
     if(measure)measure->submit=flighttest::now();
 #endif

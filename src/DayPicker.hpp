@@ -26,6 +26,8 @@
 @end
 
 @interface SDDayPicker : NSView
+@property(nonatomic,copy) void (^onEdit)(void);
+-(void)choose:(flightday::Start)day;
 -(instancetype)initWithWeather:(const Weather&)weather;
 -(void)setSingle:(BOOL)single;
 -(flightday::Start)selection;
@@ -77,8 +79,9 @@
     int d,m,t=flightday::clock(day.ordinal,day.epoch,d,m);
     [_month selectItemAtIndex:m];[self days:d];
     _fixed.state=day.fixed?NSControlStateValueOn:NSControlStateValueOff;
+    auto callback=self.onEdit;self.onEdit=nil;
     _seconds=t%60;_lastFreeTime=t/60;_time.integerValue=t/60;[self refresh:_time];
-    _seconds=t%60;
+    _seconds=t%60;self.onEdit=callback;
 }
 -(void)days:(int)day{
     int days=soaring::monthLengths[_month.indexOfSelectedItem];
@@ -88,7 +91,7 @@
     }
     [_day selectItemAtIndex:std::clamp(day,1,days)-1];
 }
--(void)season:(NSButton*)b{[self choose:flightday::seasons[b.tag]];}
+-(void)season:(NSButton*)b{[self choose:flightday::seasons[b.tag]];if(self.onEdit)self.onEdit();}
 -(void)setSingle:(BOOL)single {
     if(_single==single)return;
     _single=single;
@@ -114,5 +117,6 @@
     _hint.stringValue=_single?@"Single cell runs from 11:55 to 12:13 UTC.":
         sun.z<=0?@"Sun below the horizon. Night lighting is limited.":
         start.fixed?@"Clouds, lift and wind still evolve.":@"Sunlight advances with simulation time.";
+    if(self.onEdit)self.onEdit();
 }
 @end

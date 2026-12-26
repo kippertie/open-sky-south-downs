@@ -8,7 +8,7 @@ enum UIAction {
     uiTakeOver,uiSpeed,uiSave,uiSeek,uiHelp,uiScreen,uiResetView,uiBack,uiNext,uiStats,uiTrials,uiSlow,uiBreak,uiRudder,uiLoop,uiConfig,uiDive,uiScale,uiWatch,uiPanel,uiPilot,uiCutaway,uiBlock,
     uiWeather,uiFair,uiBlue,uiSingle,uiShear,uiRidge,uiSeed,uiFlyFair,uiFlySingle,uiThermal,uiOpenLab,uiGuide,uiNextCore,uiSurvey,uiSources,uiGround,uiHoldStand,uiVarioGain,uiVarioSwitch,uiSetup,uiColour,uiGrass,uiShortCrop,uiPloughed,uiGlory,uiSunset,uiPilotPage,uiLandPage,uiGear,uiStepBrake,
     uiChoices,uiPlanner,uiTow,uiShower,uiRidgeGuide,uiScenery,uiFlightTests,uiApproaches,uiLashamLocal,uiLashamDowns,
-    uiElectric,uiFCU,uiCooling,uiGuard,uiPower,uiEncoder,uiThrottle,uiPush,uiTraffic,uiTugCamera,uiDetail,
+    uiElectric,uiFCU,uiCooling,uiGuard,uiPower,uiEncoder,uiThrottle,uiPush,uiTraffic,uiTugCamera,uiDetail,uiCloudBase,
     uiRouteFirst=200,uiAirFirst=250,uiDayFirst=300
 };
 NSString* airLabel(int index);

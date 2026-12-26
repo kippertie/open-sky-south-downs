@@ -297,7 +297,7 @@ NSString* airLabel(int i){
                 if(t.frames){
                     NSString *gpu=t.gpu>0?[NSString stringWithFormat:@"GPU %.1f ms",t.gpu]:@"";
                     row(10,[NSString stringWithFormat:@"Prep %.1f ms      %@",t.prep,gpu],grey);
-                    row(11,[NSString stringWithFormat:@"Frames over 20 ms     %d / %d",t.late,t.frames],t.late?gold:grey);
+                    row(11,[NSString stringWithFormat:@"Late frames   ·   %d Hz     %d / %d",q.automatic?q.target:60,t.late,t.frames],t.late?gold:grey);
                 }
             }
         }

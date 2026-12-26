@@ -1,5 +1,6 @@
 #pragma once
 #include "Mesh.hpp"
+#include "CrestMorph.hpp"
 #include "HandRanges.hpp"
 #include "StationIndex.hpp"
 #include "FlightPortrait.hpp"
@@ -36,6 +37,21 @@ struct ViewCam {
  soaring::Sun sun{};
 };
 struct Piece {
+ // Keep the same draw order and coalesce only identical pipeline choices.
+ // A zero value is reserved for the general alpha-to-coverage pipeline.
+ enum { Mixed=0, Terrain=1, Inland=2, East=3 };
+ static int terrainFor(float x0,float y0,float x1,float y1){
+     // Bounds cover the entire patch, including all morph endpoints.
+     // Stay well inside the 280 m regional blend, north of the y=2400
+     // salt treatment, and away from the airside rectangles in Elements.h.
+     if(y0<3000.f)return Terrain;
+     if(x0>=600.f&&x1<=23400.f&&y1<=8400.f&&
+        (x1<=4200.f||x0>=6500.f||y1<=5800.f||y0>=8000.f))return Inland;
+     // The eastern downs have no orthophoto, rotated atlas strips, rim,
+     // spring overlay, or airfields. Their rivers and plots remain live.
+     if(x0>=24600.f&&x1<=44400.f&&y1<=22800.f)return East;
+     return Terrain;
+ }
  int first=0, count=0, band=0, opaqueTerrain=0; // nonindexed triangles in static Mesh, interpolated normals not required
 };
 struct Scene {
@@ -43,6 +59,8 @@ struct Scene {
  graphics::Quality quality;
  graphics::Look look;
  graphics::Timing timing;
+ std::shared_ptr<graphics::Delivery> delivery;
+ bool pacePresentation=false;
  Image dials; bool cockpit=true;
  Image detail,woodland,chalkMap,masonry;
  // Staging for the Metal orthophoto's alpha plane. 0 field, 1 protected,
@@ -68,7 +86,8 @@ struct Scene {
  std::vector<Image> soilMips,treeMips,detailMips,chalkMips,houseMips;
  Weather atmosphere{};
  double airTime=0;
- bool hideWater=false;
+ bool hideWater=false,clearHaze=false;
+ bool nimbusClouds=true; // Visual comparison only. Independent of saved detail and weather.
  float cloudX=0,cloudY=0;
  reach::Window district;
  Image regional,clubGround;
@@ -110,7 +129,7 @@ struct Scene {
  bool indexedHands=false;
  cockpit::HandRanges hands;
  void clearMotion(){
-     hands.used=0;stationParts.begin();printFirst=printEnd=0;
+     hands.used=0;hands.exterior={};stationParts.begin();printFirst=printEnd=0;
      actorBegin=actorEnd=skyBegin=skyEnd=0;life.groundStart=size_t(-1);
      moving.clear();wings.clear();nearbyGlass.clear();shadow.tugShell.clear();for(auto& part:cabin)part.clear();
  }
@@ -131,6 +150,7 @@ struct Scene {
      Piece distant{};
      float drapedTo=0.f;
      bool clubCaster=false;
+     std::shared_ptr<crest::Targets> crestTargets{};
  };
  std::vector<Patch> patches;
  std::array<std::vector<Piece>,5> layers;
@@ -149,7 +169,7 @@ struct Scene {
  void makeMips();
  void parkSoftware();
  bool restoreSoftware(const std::string& root);
- void observe(const ViewCam&,double aspect,const Weather&,double seconds,bool clearClouds=false);
+ void observe(const ViewCam&,double aspect,const Weather&,double seconds,bool clearClouds=false,bool clearAir=false);
  void gather(double aspect);
  void buildDetail(const reach::Page&,int part,Mesh&,pilotveg::Sites* =nullptr,reach::Deck* =nullptr)const;
  Axis orient(Flight& pose,const Weather&,double look,double dt,double elevation,Controls);

@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <array>
+#include <tuple>
 #include "British.hpp"
 #include "Structure.hpp"
 #include "RangeGrid.hpp"
@@ -75,16 +76,38 @@ struct Weather {
  // Local donors only. 0 main plumes, 1 scattered, 2 full coverage.
  int fieldSources=2;
  // Hold only the lighting direction. Lift, clouds and traffic keep moving.
- bool holdSun=false;
+ bool holdSun=false;double sunAnchor=0.;
+ // Meteorological inputs. Forecast deltas arrive smoothly over a UTC
+ // window. epoch is seconds from noon, independent of the lighting lock.
+ struct Trend {
+    double hour=14,hours=3,temperature=0,moisture=0,lapse=0,uplift=0,heating=0;
+    bool active()const{return temperature||moisture||lapse||uplift||heating;}
+    double fraction(double t)const{
+        double u=std::clamp(.5+(12.+t/3600.-hour)/std::max(1.,hours),0.,1.);
+        return u*u*(3.-2.*u);
+    }
+ } trend;
+ double lapse=5.8,uplift=0,contrast=0; // °C/km, cm/s, land minus sea °C
+ auto forcingKey()const{
+    return std::make_tuple(lapse,uplift,contrast,trend.hour,trend.hours,trend.temperature,
+                           trend.moisture,trend.lapse,trend.uplift,trend.heating);
+ }
+ int templateIndex=-1; // name of the starting recipe, never an input to the solver
+ // Snapshot outputs at the selected time. Re-evaluate for flight or scrub.
  fronts::Pattern pattern=fronts::Ordinary;
- double development=.7,temperatureBias=0,frontKm=9.; // amount, °C anomaly, distance inland at release
+ double coverage=1.,severity=0.;
+ double development=.7,temperatureBias=0,frontKm=9.; // amount, °C anomaly, distance inland at noon
+ // Negative shear follows the preset. Manual is the vector wind
+ // change in m/s over 1500 m. The front clock survives a change of time origin.
+ double shearMS=-1.;
+ double cloudBaseMSL=0.; // target in metres, zero follows the weather
  double mixingDepth=1.; // multiplier on convective depth for a fixed surface heat input
  double airTemperature(double altitude,double seconds)const{
     double season=ordinal?std::cos((ordinal-202.)*2.*M_PI/365.):.65;
-    double solar=std::cos((solarTime(seconds)-7600.)*2.*M_PI/86400.);
-    return 11.6+7.4*season+3.1*solar+temperatureBias-.0064*altitude;
+    double solar=std::cos((epoch+seconds-7600.)*2.*M_PI/86400.);
+    return 11.6+7.4*season+3.1*solar+std::clamp(temperatureBias+trend.temperature*trend.fraction(epoch+seconds),-20.,20.)-.0064*altitude;
  }
- double solarTime(double elapsed)const{return epoch+(holdSun?0.:elapsed);}
+ double solarTime(double elapsed)const{return epoch+(holdSun?sunAnchor:elapsed);}
  bool datedSky()const{return day!=0||ordinal!=0;}
  // Resolved windward lift multiplier, shared by the planner and live slope view.
  double ridgeGain(double east,double north,double seconds)const;

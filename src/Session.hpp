@@ -39,9 +39,12 @@ struct Session {
         varioLevel=std::clamp(varioLevel+10*direction,10,100);
     }
     bool paused=true, ended=false, outside=false, muted=false, vario=true, stats=false, gaze=false, spring=false;
-    std::array<bool,128> keys{};
+    // Logical pedal holds share the two horizontal arrows with roll. Latch
+    // their role on key down, even when Option is released before the arrow.
+    static constexpr unsigned leftPedal=128,rightPedal=129;
+    std::array<bool,rightPedal+1> keys{};
     double x=0,y=0,pan=0,tilt=0,elevation=0,look=0,zoom=0,quiet=0,acc=0,seconds=0,fps=0,ground=0;
-    // Z latches three optical enlargements. 0 restores the normal field.
+    // Backtick latches three optical enlargements. 0 restores the normal field.
     bool electricalPanel=false;
     int focusStep=0;
     double magnification()const{
@@ -96,6 +99,35 @@ struct Session {
         brakeSteps=std::clamp(brakeSteps+std::clamp(direction,-1,1),0,10);
         ctrl.brake=airbrakeDemand();
     }
+    // Physical English Mac key positions. Modified Z, X and C remain
+    // available for the camera and exports. Replay has its own arrow keys.
+    enum class KeyResult { Other, Handled, Flap };
+    KeyResult flightKeyDown(unsigned code,bool option,bool shifted,bool repeat){
+        if(review||ended)return KeyResult::Other;
+        if(code==123||code==124){
+            if(!repeat)keys[option?(code==123?leftPedal:rightPedal):code]=true;
+        }else if(code==125||code==126){
+            if(!repeat)keys[code]=true;
+        }else if((option||shifted)&&code<=8)return KeyResult::Other;
+        else switch(code){
+            case 0:case 6:case 33:case 30: // A Z or [ ]
+                if(repeat)break;
+                ctrl.flap=std::clamp(ctrl.flap+((code==0||code==33)?-1:1),-1,3);
+                return KeyResult::Flap;
+            case 1:case 7: // S X
+                if(!repeat)keys[code]=true;
+                break;
+            case 2:case 8:case 41:case 39: // D C or ; '
+                changeAirbrake((code==2||code==41)?-1:1);
+                break;
+            default:return KeyResult::Other;
+        }
+        return KeyResult::Handled;
+    }
+    void flightKeyUp(unsigned code){
+        if(code<128)keys[code]=false;
+        if(code==123||code==124)keys[code==123?leftPedal:rightPedal]=false;
+    }
     bool losses=false,ridgeGuide=false;
     int traceVisibility=0; // Keep the canopy clear until the pilot requests a trace.
     bool driftTrace=false;
@@ -112,6 +144,8 @@ struct Session {
             default:
                 if(wind>=dayWind(soaring::Fair)&&wind<windCount){
                     air.day=wind-4;
+                    if(air.day==soaring::Shear||air.day==soaring::Blue)
+                        fronts::loadPreset(air,air.day);
                     air.ordinal=172;
                     if(air.day!=soaring::Shear)air.speed=5;
                     // Single is a repeatable encounter even after changing other days.
@@ -366,13 +400,13 @@ private:
         }
         auto shape=[](double a){return a*(.69+.31*std::abs(a));};
         double roll=shape(x)+.76*(keys[124]-keys[123]);
-        double pitch=shape(y)+1.0*(keys[1]-keys[13]);
-        bool direct=keys[124]||keys[123]||keys[1]||keys[13]||keys[0]||keys[2];
+        double pitch=shape(y)+1.0*(keys[125]-keys[126]);
+        bool direct=keys[124]||keys[123]||keys[125]||keys[126]||keys[leftPedal]||keys[rightPedal];
         glance.fly(f,gaze||keys[44]||electricalPanel,direct,h,roll,pitch);
         ctrl.stick=std::clamp(roll,-1.,1.);
         ctrl.pull=std::clamp(pitch,-1.,1.);
-        ctrl.trim=std::clamp(ctrl.trim+h*.46*(keys[125]-keys[126]),-1.,1.);
-        ctrl.rudder+=((keys[2]-keys[0])-ctrl.rudder)*(1-exp(-h*7));
+        ctrl.trim=std::clamp(ctrl.trim+h*.46*(keys[7]-keys[1]),-1.,1.);
+        ctrl.rudder+=((keys[rightPedal]-keys[leftPedal])-ctrl.rudder)*(1-exp(-h*7));
         ctrl.brake=airbrakeDemand();
         ctrl.assist=assistance();
     }

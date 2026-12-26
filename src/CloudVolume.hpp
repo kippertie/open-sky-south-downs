@@ -163,7 +163,7 @@ struct Projected {
     Vec3 local(Vec3 v) const {
         return {(v.x-v.z*slopeX)*inv.x,(v.y-v.z*slopeY)*inv.y,v.z*inv.z};
     }
-    bool setup(const ViewCam& cam,const Cloud& c,const Library& lib,int width,int rows,float tanV) {
+    bool setup(const ViewCam& cam,const Cloud& c,const Library& lib,int width,int rows,float tanV,bool clearHaze=false) {
         if(c.water<.004f || c.depth<2 || c.rx<2 || c.ry<2)return false;
         Vec3 base{c.x-cam.eye.x,c.y-cam.eye.y,c.base-cam.eye.z};
         Vec3 centre=add(base,scale({c.shearX,c.shearY,c.depth},.5f));
@@ -231,7 +231,8 @@ struct Projected {
         float norm=std::sqrt(dot3(lightDir,lightDir));
         sunStep=k/norm;
         lightDir=scale(lightDir,1.f/norm);
-        haze=std::exp(-range*(c.kind>.5f?.000035f:.000062f));
+        // Keep fade, depth and rain intact when the visualiser removes airlight.
+        haze=clearHaze?1.f:std::exp(-range*(c.kind>.5f?.000035f:.000062f));
         fade=1.f-smooth(c.kind>.5f?(range-17000.f)/9000.f:(range-12100.f)/3400.f);
         // Retain some separation of the darker bases at the horizon,
         // particularly across neighbouring thunderheads and torn skirts.
@@ -379,7 +380,7 @@ struct Pass {
 };
 } // volume
 
-inline void renderVolume(const ViewCam& cam,float aspect,const Field& cells,Image& rgba,Image& depth){
+inline void renderVolume(const ViewCam& cam,float aspect,const Field& cells,Image& rgba,Image& depth,bool clearHaze=false){
     depth.w=rgba.w;depth.h=rgba.h;
     const size_t count=size_t(rgba.w)*rgba.h;
     rgba.pixels.assign(count,0);depth.pixels.assign(count,0);
@@ -388,7 +389,7 @@ inline void renderVolume(const ViewCam& cam,float aspect,const Field& cells,Imag
     volume::Pass pass{cam,rgba.w,rgba.h,cam.tanH/aspect,{},rgba.pixels.data(),depth.pixels.data()};
     for(const auto& c:cells){
         volume::Projected q;
-        if(q.setup(cam,c,library,rgba.w,rgba.h,pass.tanV))pass.cells.push_back(q);
+        if(q.setup(cam,c,library,rgba.w,rgba.h,pass.tanV,clearHaze))pass.cells.push_back(q);
     }
     if(pass.cells.empty())return;
     std::sort(pass.cells.begin(),pass.cells.end(),[](auto& a,auto& b){return a.range<b.range;});

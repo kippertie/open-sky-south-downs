@@ -337,6 +337,12 @@ struct Plot {
             }
         }
     }
+    // Apple clang 21 can fault in the optimised generator on M1 Ultra.
+    // This one-time setup routine produces the same four RGBA layers with
+    // optimisation disabled. Leave frame code and all Metal shaders alone.
+#if defined(__apple_build_version__) && __clang_major__ == 21
+    __attribute__((noinline,optnone))
+#endif
     void build(int kind,uint32_t* dest){
         auto sway=noise(rng,9,11),crumb=noise(rng,39,47),grain=noise(rng,157,131);
         for(int y=0;y<side;y++)for(int x=0;x<side;x++){

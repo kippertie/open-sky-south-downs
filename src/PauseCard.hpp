@@ -32,7 +32,7 @@ if(s.ended){
 }
 box(22,530,22,2,gold);
 text(@"G-LAKB    /    LAK-17B FES    ·    18 m",53,525,11,gold,NSFontWeightSemibold);
-button(uiDetail,267,517,91,28,@"Detail    Y");
+button(uiDetail,267,517,91,28,@"Display   Y");
 text(result,21,476,34,white,NSFontWeightSemibold);
 text(clipped(desc,336,14),23,455,14,s.ended?gold:grey);
 auto tab=[&](int idx,int action,double x,double w,NSString*title){
@@ -66,7 +66,7 @@ if(_settings==4){
         text(@"Choose an approach or review the landing.",23,164,13,white);
     }else{
         heading(230,@"LANDING CONTROLS");
-        text(@"Airbrakes     ;   /   '",23,175,13,grey);
+        text(@"Airbrakes    D / C",23,175,13,grey);
         text([NSString stringWithFormat:@"%d%% selected",s.brakeSteps*10],160,175,13,white,NSFontWeightMedium,true);
         button(-uiStepBrake,285,166,34,30,@"−");button(uiStepBrake,324,166,34,30,@"+");
         item(uiGear,120,s.ctrl.gear>.5?@"Gear down selected":@"Gear up selected",@"G");
@@ -93,19 +93,15 @@ if(_settings==4){
     selector(uiBallast,148,@"Ballast",[NSString stringWithFormat:@"%.0f kg   ·   %.0f kg all-up",s.ballast,s.ballast+ship::dryMass]);
     selector(uiCG,116,@"CG shift",s.cgShift==0?@"Reference":[NSString stringWithFormat:@"%.0f mm %@",fabs(s.cgShift)*1e3,s.cgShift>0?@"aft":@"forward"]);
 }else if(_settings==3){
-    item(uiSetup,351,@"Edit date, time & air…",@"›");
-    item(uiOpenLab,306,@"Explore the weather…",@"›");
-    button(uiGuide,22,261,163,38,_guide.enabled?@"Hide thermals  ⇧H":@"Thermals  ⇧H");
-    button(uiRidgeGuide,193,261,165,38,s.ridgeGuide?@"Hide ridge  ⇧R":@"Ridge wind  ⇧R");
-    selector(uiTraffic,226,@"Air traffic",@[@"Local off",@"Quiet",@"Typical",@"Busy"][scene.trafficLevel]);
-    if(s.air.day&&s.air.day!=soaring::Single&&!s.fromLab){
-        selector(uiSeed,191,@"Variation",[NSString stringWithFormat:@"%02d",s.weatherSeed]);
-        selector(uiSources,157,@"Thermals",@[@"Main climbs",@"Scattered",@"Widespread"][s.fieldSources]);
-        text(@"Changing the lift pattern restarts the flight.",23,124,12,grey);
-    }
+    item(uiOpenLab,351,@"Weather visualiser…",@"W");
+    item(uiGuide,306,_guide.enabled?@"Hide thermal guide":@"Thermal guide",@"⇧H");
+    item(uiRidgeGuide,261,s.ridgeGuide?@"Hide ridge wind":@"Ridge wind",@"⇧R");
+    selector(uiTraffic,214,@"Air traffic",@[@"Local off",@"Quiet",@"Typical",@"Busy"][scene.trafficLevel]);
+    text(@"Edit thermal sources under Air",23,166,13,grey);
+    text(@"in the weather visualiser.",23,145,13,grey);
 }else{
     auto w=s.air;
-    NSString *air=w.day?sdConditions()[fronts::menuIndex(w)]:(w.thermal>0?@"Ridge + thermals":w.speed<.1?@"Still air":@"Ridge wind");
+    NSString *air=w.day?[NSString stringWithUTF8String:fronts::description(fronts::at(w,f.time))]:(w.thermal>0?@"Ridge + thermals":w.speed<.1?@"Still air":@"Ridge wind");
     box(22,295,336,90,0x15383d,.96,9);hit(22,295,336,90,s.fromLab?uiOpenLab:uiSetup);
     text(s.fromLab?@"Temporary flight":@"Flight setup",36,356,16,white,NSFontWeightSemibold);
     text(s.fromLab?@"Return   ›":@"Edit   ›",343,356,13,sea,NSFontWeightSemibold,false,1.);
@@ -122,8 +118,8 @@ if(_settings==4){
 #else
         item(uiWeather,203,@"Date & conditions",@"›");
 #endif
-        button(uiWeather,22,162,163,34,@"Weather & lift");
-        button(uiGuide,193,162,165,34,_guide.enabled?@"Hide guide   ⇧H":@"Lift guide   ⇧H");
+        button(uiOpenLab,22,162,163,34,@"Weather    W");
+        button(uiWeather,193,162,165,34,@"Guides & traffic");
         if(s.advanced){
             auto score=s.log.at(f.time);
             text([NSString stringWithFormat:@"Flown   %.2f km      ·      OLC   %.2f km",score.metres*.001,score.weighted*.001],23,127,13,grey,NSFontWeightMedium,true);

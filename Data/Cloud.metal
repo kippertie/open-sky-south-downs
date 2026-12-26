@@ -27,7 +27,15 @@ constexpr sampler densitySampler(coord::normalized, address::clamp_to_edge, filt
 // MetalCloud before compiling this file, including when running from the bundle.
 inline float volumeMass(texture3d<float,access::sample> atlas,cloudflow::Motion flow,float3 p,float3 size,float detail=0.f){
     if(!cloudflow::inside(p.x,p.y,p.z))return 0.f;
+    // Avoid the atlas where the multiplicative envelope in cloudflow::mass
+    // is exactly zero. Upper banks and passive tracers use the raw radius.
+    if(flow.kind>.5f){
+        float z=p.z-.49f;
+        if(z*z>=.28f||dot(p.xy,p.xy)>=1.32f)return 0.f;
+    }else if(flow.kind<-.5f&&dot(p.xy,p.xy)>=1.23f)return 0.f;
     auto f=cloudflow::transport(flow,p.x,p.y,p.z);
+    // A cumulus uses the advected radius, not the envelope radius.
+    if(flow.kind==0.f&&(f.r2>=1.33f||p.z>=1.088f))return 0.f;
     float3 uvw=(float3(f.feed.x,f.feed.y,f.feed.z)+.5f)*size;
     float2 a=atlas.sample(densitySampler,uvw,level(0.f)).rg;
     float2 b=a;
@@ -65,13 +73,16 @@ inline float volumeOpacity(float t){
     return u/(1.f+u);
 }
 
-kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
-                          device const Cell* cells [[buffer(1)]],
-                          device const uint* lists [[buffer(2)]],
-                          texture3d<float,access::sample> atlas [[texture(0)]],
-                          texture2d<float,access::write> colour [[texture(1)]],
-                          texture2d<float,access::write> distanceMap [[texture(2)]],
-                          uint2 pixel [[thread_position_in_grid]]) {
+// The usual flight path is always HDR and never uses the extra High
+// octave. Let the compiler eliminate those branches and their live values
+// from the inner loop. The general entry point still handles every mode.
+template<bool standardHDR>
+inline void integrateVolume(constant Lens& lens,device const Cell* cells,
+                            device const uint* lists,texture3d<float,access::sample> atlas,
+                            texture2d<float,access::write> colour,
+                            texture2d<float,access::write> distanceMap,uint2 pixel) {
+    const bool detailed=!standardHDR&&lens.front.w>1.5f;
+    const bool hdr=standardHDR||lens.front.w>0.f;
     uint width=colour.get_width(),height=colour.get_height();
     if(pixel.x>=width||pixel.y>=height)return;
     uint tile=(pixel.y/lens.layout.z)*lens.layout.w+pixel.x/lens.layout.z;
@@ -107,7 +118,6 @@ kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
                 }
             }
             float3 v=float3(ray.xy-ray.z*q.slope.xy,ray.z)*q.invRange.xyz;
-            float3 dir=normalize(float3(lens.sun.xy-lens.sun.z*q.slope.xy,lens.sun.z)*q.invRange.xyz);
             float3 recip=1.f/select(v,float3(1.e-10f),abs(v)<1.e-10f);
             float3 nearT=(low-q.origin.xyz)*recip;
             float3 farT=(high-q.origin.xyz)*recip;
@@ -115,16 +125,26 @@ kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
             float a=max(0.f,max(enter.z,max(enter.x,enter.y)));
             float b=min(32000.f,min(leave.z,min(leave.x,leave.y)));
             if(a>=b)continue;
+            // Rain has already been integrated, independently of the parent
+            // cloud. Reject box corners whose entire segment misses the
+            // circular support (r² < 1.36). Keep a guard for cancellation in
+            // distant cells. In particular do NOT shift the first sample.
+            float2 start=q.origin.xy+v.xy*a;
+            float along=clamp(-dot(start,v.xy)/max(dot(v.xy,v.xy),1.e-30f),0.f,b-a);
+            float2 closest=start+v.xy*along;
+            float guard=1.18f+2.e-5f*max(abs(q.origin.x),abs(q.origin.y));
+            if(dot(closest,closest)>guard*guard)continue;
+            float3 dir=normalize(float3(lens.sun.xy-lens.sun.z*q.slope.xy,lens.sun.z)*q.invRange.xyz);
             float inc=max(abs(v.z),max(abs(v.x)*.58f,abs(v.y)*.58f));
             float stride=(.065f+saturate((q.invRange.w-2200.f)/6600.f)*.056f)/inc;
             if(q.flow.kind<.5f)stride=min(stride,37.f+q.invRange.w*.005f);
             else stride=min(stride,q.flow.kind<1.5f?58.f:92.f);
-            if(lens.front.w>1.5f&&q.flow.kind<.5f){
+            if(detailed&&q.flow.kind<.5f){
                 // Fine coverage prevents combs on the illuminated edges.
                 // Preserve the same optical depth, even for a short final step.
                 stride*=mix(.43f,.70f,smoothstep(2700.f,10600.f,q.invRange.w));
             }
-            bool fine=lens.front.w>1.5f&&q.flow.kind==0.f;
+            bool fine=detailed&&q.flow.kind==0.f;
             float detail=fine?(1.f-.71f*smoothstep(3900.f,13700.f,q.invRange.w)):0.f;
             float t=1.f,light=0.f,first=0.f,litDepth=0.f;
             for(float d=a;d<b;d+=stride){
@@ -170,7 +190,7 @@ kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
                 }
                 // Path of the light reaching this pixel. Use the first
                 // moment for detail so faint strands cannot switch layers.
-                litDepth+=t*absorb*(d+.5f*ds);
+                if(fine)litDepth+=t*absorb*(d+.5f*ds);
                 light+=t*absorb*source;
                 t*=1.f-absorb;
                 if(first==0.f&&t<.97f)first=d+.5f*ds;
@@ -180,7 +200,6 @@ kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
             if(coverage<.0005f)continue;
             // Flight keeps the brightly illuminated cloud edges. Only the
             // compact CPU-comparison target needs the old highlight curve.
-            bool hdr=lens.front.w>0.f;
             float l=light/(1.f-t);
             if(fine){
                 // A small warm/cool division across the direct-light edge.
@@ -257,4 +276,24 @@ kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
     float rainRange=cloudflow::showerRange(rain,moment);
     distanceMap.write(float4(float(depth&255u)/255.f,float(depth>>8)/255.f,
                              volumeOpacity(rain),rainRange),pixel);
+}
+
+kernel void soaringVolume(constant Lens& lens [[buffer(0)]],
+                          device const Cell* cells [[buffer(1)]],
+                          device const uint* lists [[buffer(2)]],
+                          texture3d<float,access::sample> atlas [[texture(0)]],
+                          texture2d<float,access::write> colour [[texture(1)]],
+                          texture2d<float,access::write> distanceMap [[texture(2)]],
+                          uint2 pixel [[thread_position_in_grid]]) {
+    integrateVolume<false>(lens,cells,lists,atlas,colour,distanceMap,pixel);
+}
+
+kernel void soaringStandard(constant Lens& lens [[buffer(0)]],
+                            device const Cell* cells [[buffer(1)]],
+                            device const uint* lists [[buffer(2)]],
+                            texture3d<float,access::sample> atlas [[texture(0)]],
+                            texture2d<float,access::write> colour [[texture(1)]],
+                            texture2d<float,access::write> distanceMap [[texture(2)]],
+                            uint2 pixel [[thread_position_in_grid]]) {
+    integrateVolume<true>(lens,cells,lists,atlas,colour,distanceMap,pixel);
 }

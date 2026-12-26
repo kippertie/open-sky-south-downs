@@ -8,10 +8,21 @@ struct AirframeDraw {
     id<MTLBuffer> indices=nil;
     size_t base=0;
     cockpit::HandRanges hands{};
+    id<MTLBuffer> body=nil;
     void draw(id<MTLRenderCommandEncoder> en,size_t first,size_t end)const{
         auto triangles=[&](size_t limit){
             if(first<limit)[en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:first vertexCount:limit-first];
         };
+        const auto& part=hands.exterior;
+        size_t start=base+part.first;
+        if(part.count && start<end && start+part.count>first){
+            assert(body&&first<=start&&end>=start+part.count);
+            triangles(start);
+            [en drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:body.length/sizeof(uint32_t)
+                    indexType:MTLIndexTypeUInt32 indexBuffer:body indexBufferOffset:0
+                    instanceCount:1 baseVertex:NSInteger(start) baseInstance:0];
+            first=start+part.count;
+        }
         for(unsigned i=0;i<hands.used;i++){
             const auto& h=hands.spans[i];
             size_t start=base+h.first;

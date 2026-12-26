@@ -7,6 +7,16 @@ struct CrownLight {
     using F=treelab::F;
     static constexpr int side=2048;
     struct Caster { F root, shape; };
+    // World-space caster parameters depend on the survey and the terrain,
+    // never on the eye, the sun or the light tile. Keep the local working
+    // set across both map scales. Streamed layer serials guard slot reuse.
+    struct Batch {
+        uint64_t serial=0;
+        std::vector<Caster> records;
+    };
+    std::vector<Batch> home;
+    std::array<Batch,2*reach::slots> regional;
+    std::vector<Caster> draw[3];
     struct Tile {
         id<MTLTexture> mask=nil;
         F area={}, light={};
@@ -67,37 +77,54 @@ struct CrownLight {
             if(t.valid&&east==t.area.x&&north==t.area.y&&t.pages==pages&&
                simd_length_squared(ray-t.light)<.000001f)continue;
             F area={east,north,1/span,pitch};
-            std::vector<Caster> draw[3];
-            auto add=[&](const Site& tree,int band){
-                // All bands are fully present in the fine tile. In the
-                // broad map separate long / 5, 6 / 7 and regional band 2.
+            for(auto& list:draw)list.clear();
+            auto append=[&](Batch& batch,uint64_t serial,const Site* trees,size_t count,int band){
+                if(batch.serial!=serial||batch.records.size()!=count){
+                    batch.records.assign(count,Caster{});
+                    batch.serial=serial;
+                }
                 int tile=!n?0:band==2?2:band>=6?1:0;
-                float x=tree.x,y=tree.y,h=tree.h;
-                float reach=tile?1024.f+158.f:pad;
-                if(fabsf(x-east)>reach||fabsf(y-north)>reach||h<.18f)return;
-                int k=owner.form(tree);
-                // A signed index selects BA instead of RG, even for form zero.
-                if(n&&(band==5||band==7))k=-1-k;
-                // AirRun scales each normalised catalogue form to the surveyed height.
-                float angle=owner.turn(tree).angle;
-                // A tangent plane avoids downhill shadows climbing back
-                // under the tree. Above the crest use the same blended DEM.
-                float r=std::clamp(h*.52f,2.5f,10.f);
-                auto z=[&](float dx,float dy){return float(s.land.height(x+dx,y+dy));};
-                float sx=(z(r,0)-z(-r,0))/(2*r),sy=(z(0,r)-z(0,-r))/(2*r);
-                float sink=std::clamp(tree.z-z(0,0),-.12f*h,.025f*h);
-                draw[tile].push_back({{x-east,y-north,sink,h/12.f},{angle,float(k),sx,sy}});
+                float extent=tile?1024.f+158.f:pad;
+                for(size_t i=0;i<count;++i){
+                    const auto& tree=trees[i];
+                    float x=tree.x,y=tree.y,h=tree.h;
+                    if(fabsf(x-east)>extent||fabsf(y-north)>extent||h<.18f)continue;
+                    Caster& entry=batch.records[i];
+                    // Positive height is also the marker for a populated entry.
+                    if(entry.root.w==0.f){
+                        float r=std::clamp(h*.52f,2.5f,10.f);
+                        auto z=[&](float dx,float dy){return float(s.land.height(x+dx,y+dy));};
+                        float sx=(z(r,0)-z(-r,0))/(2*r),sy=(z(0,r)-z(0,-r))/(2*r);
+                        float sink=std::clamp(tree.z-z(0,0),-.12f*h,.025f*h);
+                        entry={{x,y,sink,h/12.f},{owner.turn(tree).angle,float(owner.form(tree)),sx,sy}};
+                    }
+                    Caster v=entry;
+                    v.root.x-=east;v.root.y-=north;
+                    // The broad map separates visibility bands into RG and BA.
+                    if(n&&(band==5||band==7))v.shape.y=-1.f-v.shape.y;
+                    draw[tile].push_back(v);
+                }
             };
-            for(const auto& block:s.woody.stands){
-                float reach=pad+block.radius;
-                if(fabsf(block.centre.x-east)>reach||fabsf(block.centre.y-north)>reach)continue;
-                for(auto i=block.begin;i<block.end;++i)add(s.woody.sites[i],block.band);
+            if(home.size()!=s.woody.stands.size())home.assign(s.woody.stands.size(),Batch{});
+            for(size_t j=0;j<home.size();++j){
+                const auto& block=s.woody.stands[j];
+                float extent=pad+block.radius;
+                float dx=fabsf(block.centre.x-east),dy=fabsf(block.centre.y-north);
+                if(dx>extent||dy>extent){
+                    // Keep two extra broad recenter steps to avoid repeated
+                    // allocation when circling across the same boundary.
+                    if(n&&!home[j].records.empty()&&(dx>extent+384.f||dy>extent+384.f))home[j]=Batch{};
+                    continue;
+                }
+                append(home[j],block.begin,s.woody.sites.data()+block.begin,block.end-block.begin,block.band);
             }
             // Include offscreen casters and both sides of page seams.
             for(int i=0;i<reach::slots;++i)if(pages[i]){
                 const auto& page=s.district.cache[i];
-                for(auto& root:page->life.woody)add(root,1);
-                for(auto& root:page->facade.woody)add(root,2);
+                const auto& a=page->life;
+                const auto& b=page->facade;
+                append(regional[2*i],a.serial,a.woody.data(),a.woody.size(),1);
+                append(regional[2*i+1],b.serial,b.woody.data(),b.woody.size(),2);
             }
             id<MTLBuffer> sites[3]={nil,nil,nil};
             bool failed=false;

@@ -28,6 +28,17 @@ inline size_t compact(StaticVertex* mesh,size_t count,uint32_t* indices){
 template<class Patches>
 inline void encodePage(StaticVertex* mesh,const Vertex* vertices,const Patches& patches,size_t first,size_t count){
     for(size_t i=0;i<count;++i)mesh[i]=StaticVertex::encode(vertices[first+i]);
+    for(const auto& patch:patches)if(patch.crestTargets){
+        size_t start=patch.range.first;
+        size_t l=std::max(first,start),r=std::min(first+count,start+patch.range.count);
+        for(size_t i=l;i<r;i++){
+            uint32_t code=patch.crestTargets->code(i-start);
+            if(!code)continue;
+            auto& vertex=mesh[i-first];
+            vertex.normal|=code&0xffff0000u;
+            vertex.r=uint8_t(code);vertex.b=uint8_t(code>>8);
+        }
+    }
     for(const auto& patch:patches)for(auto piece:{patch.range,patch.coarse,patch.distant}){
         if(!piece.band||!piece.count)continue;
         size_t l=std::max(first,size_t(piece.first)),r=std::min(first+count,size_t(piece.first+piece.count));

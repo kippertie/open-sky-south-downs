@@ -1,5 +1,5 @@
 #pragma once
-#include "Core.hpp"
+#include "Soaring.hpp"
 #include "PilotHead.hpp"
 #include "TurnWind.hpp"
 #include <fstream>
@@ -113,7 +113,7 @@ public:
         }
         out<<",gear_command,gear_actual,brake_detent,wing_profile_N,induced_N,control_N,separated_N,body_N,tail_N,gear_N,brakes_N,unsteady"
              ",vne_ias_mps,limit_ias_mps,g_max,g_min,root_left_Nm,root_right_Nm,load_ratio,elastic_m,flutter,damage,warning,failure,weather_day,weather_seed,weather_epoch_s,wind_east_mps,wind_north_mps,day_of_year,solar_gain,humidity_delta_kgkg,alt_ft,agl_ft,ias_kt,tas_kt,climb_kt,te_kt,air_kt,wind_kt,xc_window_s,xc_kmh,rolling,stopped,ground_loop,wing_drag,hit_side,impact,surface,roll_mps,roll_m,sink_mps,bounced"
-             ",rain_mm_h,wing_wetness,air_distance_m,weather_pattern,development,temperature_offset,front_km,mixing_depth,tow_route,tow_end,cable_N,tug_east_m,tug_north_m,tug_msl_m,fcu,guard,power_switch,dial,press,rotor,motor_W,motor_rpm,volts,amps,remaining_Wh,thrust_N,motor_degC,controller_degC,pack_degC\n";
+             ",rain_mm_h,wing_wetness,air_distance_m,weather_pattern,development,temperature_offset,front_km,mixing_depth,tow_route,tow_end,cable_N,tug_east_m,tug_north_m,tug_msl_m,fcu,guard,power_switch,dial,press,rotor,motor_W,motor_rpm,volts,amps,remaining_Wh,thrust_N,motor_degC,controller_degC,pack_degC,cloud_base_target_msl_m,shear_ms_per_1500m,front_offset_s,lapse_c_km,ascent_cm_s,land_sea_c,change_utc_h,duration_h,change_c,change_kgkg,change_c_km,change_cm_s,change_heating,sun_anchor_s\n";
         auto axis=[&](Axis a){out<<','<<a.x<<','<<a.y<<','<<a.z;};
         for(size_t i=0;i<count&&out;++i){
             const ReplayFrame& r=(*this)[i];
@@ -158,13 +158,17 @@ public:
                <<','<<int(l.impact)<<','<<int(l.surface)<<','<<l.speed<<','<<l.distance
                <<','<<l.sink<<','<<l.bounced<<','<<8.*f.rain<<','<<f.wetness<<','<<f.waterTravel;
             const auto& m=f.motor;
-            out<<','<<int(r.air.pattern)<<','<<r.air.development<<','<<r.air.temperatureBias<<','<<r.air.frontKm<<','<<r.air.mixingDepth
+            const auto now=fronts::at(r.air,f.time);
+            const auto& trend=r.air.trend;
+            out<<','<<int(now.pattern)<<','<<now.development<<','<<r.air.temperatureBias<<','<<r.air.frontKm<<','<<r.air.mixingDepth
                <<','<<int(f.tow.destination)<<','<<int(f.tow.end)<<','<<f.tow.tension
                <<','<<f.tow.tug.x<<','<<f.tow.tug.y<<','<<f.tow.tug.z
                <<','<<c.electrical.display<<','<<c.electrical.guard<<','<<c.electrical.power
                <<','<<c.electrical.clicks<<','<<c.electrical.press<<','<<int(m.mode)
                <<','<<m.watts<<','<<m.rpm<<','<<m.volts<<','<<m.amps<<','<<m.remaining<<','<<m.force
-               <<','<<m.motor<<','<<m.controller<<','<<m.battery<<'\n';
+               <<','<<m.motor<<','<<m.controller<<','<<m.battery<<','<<r.air.cloudBaseMSL<<','<<r.air.shearMS<<','<<r.air.epoch
+               <<','<<r.air.lapse<<','<<r.air.uplift<<','<<r.air.contrast<<','<<trend.hour<<','<<trend.hours<<','<<trend.temperature
+               <<','<<trend.moisture<<','<<trend.lapse<<','<<trend.uplift<<','<<trend.heating<<','<<r.air.sunAnchor<<'\n';
         }
         out.close();
         return bool(out);

@@ -25,7 +25,8 @@ struct Growth {
     treelab::AirRun run;
     treelab::Hedgerow hedge;
     id<MTLTexture> shrub=nil;
-    V lastEye={},velocity={};
+    V lastEye={},velocity={},plannedFront={};
+    float plannedFocal=0;
     float clock=-1,next=-1;
     bool ready=false;
     struct Root {treelab::Site plant;float cover;int id;float open;};
@@ -102,10 +103,12 @@ struct Growth {
             if(simd_length(motion)>130)motion=unit(motion)*130;
             velocity=lerp(velocity,motion,1-expf(-12*dt));
         }
-        float step=dt>0&&dt<.25f?dt:1.f/60;
+        // Even a long frame should not jump through most of a handover.
+        float step=dt>0&&dt<.25f?std::min(.05f,dt):1.f/60;
         clock=time;lastEye=eye;
         // A stationary flight clock still allows lens, pose and view changes.
-        bool plan=jump||time>=next||run.cache.frame%12==0||(dt==0.f&&!settling());
+        bool turnOrZoom=simd_dot(front,plannedFront)<.993f||fabsf(focal-plannedFocal)>.04f*focal;
+        bool plan=jump||turnOrZoom||time>=next||run.cache.frame%12==0||(dt==0.f&&!settling());
         run.route.time=time;run.route.effort=effort;
         run.windSpeed=std::clamp(float(s.atmosphere.speed),0.f,12.f);
         run.downwind={s.breeze.east,s.breeze.north};
@@ -140,7 +143,15 @@ struct Growth {
             const auto& a=run.map.bank.info[k];
             float scale=t.h/12.f;
             if(plan&&d<600.f+scale*focal){
+                // A card projects by forward depth, not Euclidean range.
+                // Convert the projected-radius handover to radial metres for
+                // the existing lead predictor. Guard the crown/stem offset.
                 float high=scale*a.box.radius*focal/25.f;
+                if(visible){
+                    float z=simd_dot(offset,front);
+                    float shift=scale*simd_length(a.box.c-up*6.f);
+                    high=(high+shift)*d/std::max(z,.5f*d+.001f);
+                }
                 float local=scale*std::max(3.f*a.box.radius,a.crownError*focal*effort/tolerance);
                 // Outside three sphere radii, the angular budget never
                 // exceeds 71% of the near-field budget for full trees.
@@ -157,10 +168,13 @@ struct Growth {
                     return .21f+std::min(lead,(d-range)/std::max(1.f,speed))+.08f*closest/(range+pad);
                 };
                 bool ahead=simd_dot(offset,front)>-rad-pad||simd_dot(velocity,offset)>0;
+                // A small preference for a visible resident breaks near ties
+                // without holding it over a much nearer incoming form.
+                auto retain=[&](int id){return visible&&run.cache.entries[id].page?.94f:1.f;};
                 if(ahead&&closest<std::max(high,local)+pad)
-                    want[k]=std::min(want[k],priority(std::max(high,local)));
+                    want[k]=std::min(want[k],priority(std::max(high,local))*retain(k));
                 if(ahead&&closest<local+pad)
-                    want[k+formCount]=std::min(want[k+formCount],priority(local)+.081f);
+                    want[k+formCount]=std::min(want[k+formCount],(priority(local)+.081f)*retain(k+formCount));
             }
             if(!visible)return;
             auto look=turn(t);
@@ -178,6 +192,7 @@ struct Growth {
             if(page->facade.draw)for(const auto& t:page->facade.woody)consider(t,2);
         }
         if(plan){
+            plannedFront=front;plannedFocal=focal;
             run.cache.schedule(want);next=time+.105f;
 #ifdef RENDER_LAB
             if(jump&&getenv("FLORA_STILL"))run.cache.settle();
@@ -199,13 +214,13 @@ struct Growth {
             }
         });
     }
-    void draw(id<MTLRenderCommandEncoder> e){
+    template<class Resolve> void draw(id<MTLRenderCommandEncoder> e,Resolve resolve){
         hedge.submitted=hedge.batches=0;
         gpu.uniforms(e,run.f);
         [e setDepthStencilState:gpu.depth];
         [e setFragmentTexture:shrub atIndex:15];
         hedge.drawPlants(gpu,e);
-        run.drawPlants(e);
+        run.drawPlants(e,resolve);
         if(report)fprintf(stderr,"F %d %.4f %d %d %d %zu %zu %d %d %d %d %d %zu %d\n",
 #ifdef RENDER_LAB
             ::labFrame,

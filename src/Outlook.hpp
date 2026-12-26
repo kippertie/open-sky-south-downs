@@ -117,13 +117,14 @@ struct Grid {
                 if(c.precipitation(x,y,z)>0.)sky[k].rain=-1.f;
             });
         }
-        auto low=fronts::layer(w);
+        auto now=fronts::at(w,t);
+        auto low=fronts::layer(now);
         if(low.extinction<=0.)return;
         for(int j=0;j<height;j++)for(int i=0;i<width;i++){
             double x=east(i),y=up(j);
             if(!land.within(x,y))continue;
             auto& p=sky[j*width+i];
-            if(low.extinction>0.)p.fog=float(fronts::fog(w,land.flowHeight(x,y)+12.)*std::min(1.,low.extinction*750.));
+            if(low.extinction>0.)p.fog=float(fronts::fog(now,land.flowHeight(x,y)+12.)*std::min(1.,low.extinction*750.));
         }
     }
     static Pixel colour(int a,int b,double f,double opacity){

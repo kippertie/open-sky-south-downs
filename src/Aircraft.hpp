@@ -65,6 +65,7 @@ inline Station at(double x) {
 // Use -1 for unlit material export. Modes 1 through 5 colour the wing strips.
 void cockpitRotor(Mesh&,const Flight&,Axis eye,soaring::Sun sun);
 struct FlightPortrait;
+std::vector<uint32_t> exteriorOrder(const FlightPortrait*);
 void drawAircraft(Mesh&, const Flight&, Axis eyeBody, bool wingsOnly, int diagnostics,soaring::Sun sun,Mesh& scratch,
                   cockpit::HandRanges* hands=nullptr,const FlightPortrait* portrait=nullptr,bool clearCoat=false);
 void drawAircraft(Mesh&, const Flight&, Axis eyeBody, bool wingsOnly, int diagnostics=0,soaring::Sun sun={});

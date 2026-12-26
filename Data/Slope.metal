@@ -11,9 +11,10 @@ inline float4 displayColour(float3 c,float alpha){
 }
 struct Vertex { packed_float3 p; packed_float3 n; packed_float3 c; float kind; };
 struct StaticVertex { packed_float3 position; ushort2 uv; uchar4 rgba; uint packedNormal; };
-struct Camera { float4 eye, right, up, forward, motion, centre, part[5], sun; elements::Breeze breeze; elements::Airways trafficSky; float4 render,airOrigin,tug; };
+struct Camera { float4 eye, right, up, forward, motion, centre, part[5], sun; elements::Breeze breeze; elements::Airways trafficSky; float4 render,airOrigin,tug,cloudLight; };
 struct Vary {
-    float4 clip [[position]];
+    // The depth prepass and the visible terrain use different pipelines.
+    float4 clip [[position, invariant]];
     float3 ray;
     // A thin wing can cover one sample with its centre outside the
     // triangle. Evaluate its colour on the covered part of the pixel.
@@ -132,7 +133,7 @@ vertex float4 actorSun(uint i [[vertex_id]],device const Vertex* v [[buffer(0)]]
     return (v[i].kind<.5f||v[i].kind==1.06640625f||v[i].kind==elements::trackTag())?float4(2.f,2.f,0.f,1.f):actorClip(v[i].p,cam,grid);
 }
 inline float movingShade(float3 p,float d,constant Camera& cam,depth2d<float> atlas,constant float4* grids,float incidence=1.f){
-    if(d>850.f||grids[1].w==0.f)return 0.f;
+    if(d>=850.f||grids[1].w==0.f||cam.sun.z<=.027f)return 0.f;
     constexpr sampler pcf(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less);
     float remaining=1.f,shade=0.f;
     float2 size=float2(atlas.get_width(),atlas.get_height());
@@ -187,7 +188,7 @@ inline float houseMask(float3 p,float d,float incidence,constant Camera& cam,dep
     return mix(a,b,transition);
 }
 inline float3 groundBackscatter(float3 rgb,float3 p,constant Camera& cam,float sunlit,texture2d<float> projection){
-    if(sunlit<.001f||cam.centre.z< -500.f||cam.sun.z<=.02f)return rgb;
+    if(sunlit<.001f||cam.centre.z< -500.f||cam.sun.z<=.022f)return rgb;
     float3 ray=p-cam.eye.xyz;
     float d=length(ray);
     float cosine=-dot(ray,cam.sun.xyz)/max(.01f,d);
@@ -228,7 +229,12 @@ inline float4 cloudReceiver(float4 fog,float3 dir,float front,constant Camera& c
         float3 rings=.143f*exp(-a*a)+.046f*exp(-b*b);
         float core=.105f*exp(-theta*theta*510.f);
         float3 lift=core+rings-.030f*exp(-((theta-.075f)*(theta-.075f)/.001024f));
-        fog.rgb+=cover*fog.a*(1.f-smoothstep(.136f,.188f,theta))*lift*2.f;
+        // HDR crowns can be several times brighter than diffuse white.
+        // Keep spectral contrast in sunlight without boosting dim vapour.
+        float energy=1.f;
+        if(cam.cloudLight.x>0.f)
+            energy=clamp(.14f+1.13f*fog.g/max(.55f,fog.a),1.f,3.25f);
+        fog.rgb+=cover*fog.a*(1.f-smoothstep(.136f,.188f,theta))*lift*(2.f*energy);
     }
     // A sunlit cloud face can receive the aircraft silhouette. Looking
     // through vapour towards the sun, the first scattering distance is
@@ -309,8 +315,10 @@ inline float3 airDay(float3 dir,constant Camera& cam,float2 uv,float cover,
     return sky+(colour-base)*(opacity*(1.f-fog.a));
 }
 inline float beamAt(float3 p,constant Camera& cam,texture2d<float> shadows){
+    if(cam.render.z<0.f||cam.render.z>1.f)return 1.f;
     float2 uv=(p.xy-(cam.sun.xy*cam.sun.w)*p.z-cam.motion.xy)*(1.f/16384.f);
     float feather=saturate((.5f-max(abs(uv.x-.5f),abs(uv.y-.5f)))*12.f);
+    if(feather<=0.f)return 1.f;
     return 1.f-feather*(1.f-shadows.sample(skyLayer,uv,level(0.f)).r);
 }
 // The same map reaches turf, roads, buildings and the TreeLab shader.
@@ -357,18 +365,75 @@ inline float3 ridgeFill(float visibility,constant Camera& cam){
     float low=1.f-smoothstep(.11f,.56f,cam.sun.z);
     return 1.f-float3(.20f,.163f,.101f)*(1.f-visibility)*(.5f+.5f*low)*smoothstep(.005f,.084f,cam.sun.z);
 }
+template<bool clear=false>
 inline float3 scatterPath(float3 rgb,float3 dir,float metres,constant Camera& cam,
                           texture2d<float> castLight,texture2d<float> nearHills,texture2d<float> farHills){
     float c=dot(dir,cam.sun.xyz);
     float humid=2.f*fract(cam.motion.z);
     float edge=.78f-.155f*humid;
-    if(c<edge||metres<12.f||cam.sun.z<=0.f)return rgb;
+    if(cam.render.y<=0.f||c<edge||metres<12.f||cam.sun.z<=0.f)return rgb;
     float range=min(metres,6300.f),sum=0.f;
     float3 step=dir*(range*(1.f/8.f));
     float3 x=cam.eye.xyz+step*.5f;
-    for(int i=0;i<8;i++,x+=step){
-        float beam=cam.motion.z>0.f?beamAt(x,cam,castLight):1.f;
-        float open=hillLight(x,cam,nearHills,farHills,true).x;
+    // At most 15/16 of the range. Even a horizontal ray of
+    // 1300 m never samples the 1250 m cross-fade. Hoist the common
+    // horizon lookup without moving a tap or dropping a shadow.
+    if(clear||cam.render.z<0.f||cam.render.z>1.f){
+        float slope=cam.sun.z/max(.01f,length(cam.sun.xy));
+        float2 centre=200.f*floor(cam.eye.xy/200.f+.5f);
+        if(range<1300.f){
+            // Issue independent bilinear lookups in two groups. The near
+            // grid covers all eight taps. Accumulate in the original order.
+            float4 h0,h1,h2,h3;
+            float3 along=x;
+            #pragma clang loop unroll(full)
+            for(int block=0;block<2;++block){
+                float3 p0=along;along+=step;
+                float3 p1=along;along+=step;
+                float3 p2=along;along+=step;
+                float3 p3=along;along+=step;
+                h0=nearHills.sample(skyLayer,(p0.xy-centre)/3840.f+.5f,level(0.f));
+                h1=nearHills.sample(skyLayer,(p1.xy-centre)/3840.f+.5f,level(0.f));
+                h2=nearHills.sample(skyLayer,(p2.xy-centre)/3840.f+.5f,level(0.f));
+                h3=nearHills.sample(skyLayer,(p3.xy-centre)/3840.f+.5f,level(0.f));
+                float4 alt=float4(p0.z,p1.z,p2.z,p3.z);
+                float4 horizon=float4(h0.x,h1.x,h2.x,h3.x);
+                float4 shade=float4(h0.z,h1.z,h2.z,h3.z);
+                float4 ground=float4(h0.w,h1.w,h2.w,h3.w);
+                float4 open=mix(smoothstep(-.014f,.014f,slope-horizon),
+                                smoothstep(-1.6f,1.6f,alt-shade),smoothstep(.5f,3.f,alt-ground));
+                open=select(1.f-(1.f-open),float4(1.f),alt>=568.f);
+                float4 w=open*exp(-max(0.f,alt)*.00076f-(float4(0,1,2,3)+float(block*4))*range*.000023f);
+                sum+=w.x;sum+=w.y;sum+=w.z;sum+=w.w;
+            }
+        }else{
+            // A normalised 6300 m ray never reaches the distant fade
+            // at 8100 m. Preserve both grid samples through the join.
+            float2 outer=800.f*floor(cam.eye.xy/800.f+.5f);
+            for(int i=0;i<8;i++,x+=step){
+                float open=1.f;
+                if(x.z<568.f){
+                    float blend=smoothstep(1250.f,1780.f,length(x.xy-cam.eye.xy));
+                    float a=0.f;
+                    if(blend<1.f){
+                        float4 h=nearHills.sample(skyLayer,(x.xy-centre)/3840.f+.5f,level(0.f));
+                        a=hillSample(h,slope,x.z,true,0.f).x;
+                    }
+                    if(blend>0.f){
+                        float4 h=farHills.sample(skyLayer,(x.xy-outer)/20480.f+.5f,level(0.f));
+                        a=mix(a,hillSample(h,slope,x.z,true,0.f).x,blend);
+                    }
+                    open=1.f-(1.f-a);
+                }
+                sum+=open*exp(-max(0.f,x.z)*.00076f-float(i)*range*.000023f);
+            }
+        }
+    }else for(int i=0;i<8;i++,x+=step){
+        float beam=!clear&&cam.motion.z>0.f?beamAt(x,cam,castLight):1.f;
+        if(beam<=0.f)continue;
+        // The 555.35 m DEM ceiling plus the cached sun tolerance
+        // (0.0008 over 8500 m), 3 m elevation blend and rounding.
+        float open=x.z>=568.f?1.f:hillLight(x,cam,nearHills,farHills,true).x;
         sum+=beam*open*exp(-max(0.f,x.z)*.00076f-float(i)*range*.000023f);
     }
     float angle=max(0.f,1.f-c);
@@ -393,11 +458,14 @@ inline float3 scatterRain(float3 rgb,float2 uv,float3 dir,float metres,constant 
     float3 p=cam.eye.xyz+dir*min(depth,metres);
     float3 span=dir*min(.38f*min(depth,metres),35.f+380.f*wet.x);
     float beam=.5f*beamAt(p,cam,castLight)+.25f*(beamAt(p-span,cam,castLight)+beamAt(p+span,cam,castLight));
-    beam*=hillLight(p,cam,nearHills,farHills,true).x;
+    if(beam>0.f&&p.z<568.f)beam*=hillLight(p,cam,nearHills,farHills,true).x;
     auto rain=skylight::rainLight(dot(dir,cam.sun.xyz),cam.sun.z,beam);
     return mix(rgb,float3(rain.r,rain.g,rain.b),opacity);
 }
 inline float aerialTransmission(float d,float z,float cosine,constant Camera& cam){
+    // Zero is reserved for the weather preview. Fog and precipitation
+    // are separate optical paths and remain visible in this mode.
+    if(cam.render.y<=0.f)return 1.f;
     float air=skylight::visibility(d,cam.eye.z,z,cosine);
     float strength=cam.render.y*(1.27f+.38f*(1.f-cam.render.x));
     float t=pow(max(air,.00001f),mix(1.f,strength,smoothstep(70.f,650.f,d)));
@@ -537,6 +605,23 @@ fragment float4 skyColour(Vary in [[stage_in]],texture2d<float> sky [[texture(1)
     float3 base=linearLight(mix(haze,c,fade*(2-fade)))*1.28f;
     base+=solarDisc(dir,cam,elements::skyOpening(c.r,c.g,c.b));
     return displayColour(scatterPath(base,dir,6300.f,cam,castLight,nearHills,farHills),1);
+}
+// The empty day volume contains zero colour, opacity, rain and
+// first-hit distance. Keep both the solar disc and the traffic overlay.
+fragment float4 blueSky(Vary in [[stage_in]],constant Camera& cam [[buffer(1)]],
+        texture2d<float> castLight [[texture(9)]],texture2d<float> nearHills [[texture(14)]],
+        texture2d<float> farHills [[texture(16)]]){
+    float3 dir=normalize(in.ray);
+    float3 base=clearDay(dir,cam);
+    auto mark=elements::track(cam.trafficSky,dir.x,dir.y,dir.z,cam.forward.w);
+    float opacity=cam.sun.z>0.f?mark.opacity:0.f;
+    float3 sky=base+solarDisc(dir,cam,min(1.f,cam.motion.w)*(1.f-opacity));
+    if(opacity>0.f){
+        float3 colour=linearLight(float3(.99f,1.f,1.025f)*mark.light);
+        if(mark.trail)opacity*=elements::wakeTransmission(0.f);
+        sky+=(colour-base)*opacity;
+    }
+    return displayColour(scatterPath<true>(sky,dir,32000.f,cam,castLight,nearHills,farHills),1.f);
 }
 // The volume hints are translucent and test against the existing
 // landscape, glider and cockpit depth. They never write to that depth.
@@ -789,6 +874,19 @@ vertex Vary staticScene(uint i [[vertex_id]],device const StaticVertex* vertices
     int band=int(v.rgba.w)>>4;
     v.rgba.w=v.rgba.w&15u;
     float shift=0.f;
+    float collapse=0.f;
+    if(v.rgba.w==0&&band==0&&(v.packedNormal>>16)!=0u){
+        // Every moving vertex is interior. Perimeters and protected routes
+        // have no code. Use one weight throughout each 150 m patch.
+        float2 centre=floor(float2(v.position.x,v.position.y)/150.f)*150.f+75.f;
+        float3 delta=float3(centre-cam.eye.xy,max(0.f,cam.eye.z-300.f));
+        float reach=length(delta)*min(cam.right.w,1.f);
+        collapse=smoothstep(245.f,378.f,reach);
+        float2 offset=float2(uint(v.rgba.x)&15u,uint(v.rgba.x)>>4)-8.f;
+        float dz=(float(v.packedNormal>>16)-32768.f)*(1.f/512.f);
+        ray+=collapse*float3(offset*2.5f,dz);
+        v.packedNormal&=65535u;
+    }
     if(band==15){
         shift=elements::promotion(dot(ray.xy,ray.xy));
         ray.z+=shift*elements::riseToFar(v.packedNormal);
@@ -831,6 +929,7 @@ vertex Vary staticScene(uint i [[vertex_id]],device const StaticVertex* vertices
             k-=elements::farLight(v.packedNormal,fixedSun.x,fixedSun.y,fixedSun.z,true)-1.07f;
             light=mix(light,k,shift);
         }
+        if(collapse>0.f)light=mix(light,float(v.rgba.z)/127.5f,collapse);
         if(cam.motion.z>0.f)light=1.07f;
         out.c=float3(light*1.055f,light,light*.917f+.045f);
     }
@@ -1607,6 +1706,10 @@ fragment float4 pilotColour(Vary in [[stage_in]],constant Camera& cam [[buffer(1
     if(in.kind==2.0625f)return faceLight(in,cam,portrait,aircraftDepth,nearHills,farHills);
     return instrumentColour(in,cam,dials,detailMap,aircraftDepth,nearHills,farHills);
 }
+// These specialisations share the exact shading and sampling equations.
+// Piece::terrainFor selects one only for a complete opaque interior batch.
+enum TerrainArea { AllTerrain, InlandTerrain, EastTerrain };
+
 // Begin Chanctonbury terrain
 // The registered Chanctonbury imagery is anchored to BNG E510000 N110000.
 // The pilot origin is E502000 N108000. All ground coordinates remain metres.
@@ -1644,9 +1747,12 @@ inline float limitContrast(float x){
 // sides of the boundary, preserving the contrast of independent textures.
 inline float3 groundGrain(texture2d<float> tex,float2 xy,float2 cell,float2 dx,float2 dy,
                           float2 p,float2 ex,float2 ey,float scale,float margin) {
-    float3 selected=materials(tex,xy*scale,cell,dx*scale,dy*scale);
-    float3 mean=tex.sample(groundFilter,.5f*cell+.25f,level(7.f)).rgb;
-    float3 patch=selected-mean;
+    float3 patch=0.f;
+    if(margin>0.f){
+        float3 selected=materials(tex,xy*scale,cell,dx*scale,dy*scale);
+        float3 mean=tex.sample(groundFilter,.5f*cell+.25f,level(7.f)).rgb;
+        patch=selected-mean;
+    }
     if(margin<.999f){
         float2x2 rot=float2x2(float2(.751f,-.660f),float2(.660f,.751f));
         float2x2 basis=rot*(scale*1.07f);
@@ -1660,22 +1766,33 @@ inline float3 groundGrain(texture2d<float> tex,float2 xy,float2 cell,float2 dx,f
     return patch;
 }
 
-inline float3 aerial(float3 base,float2 p,float2 image,float weight,
+inline float3 aerial(float3 base,float2 ix,float2 iy,float2 image,float weight,
                      texture2d<float> observed,texture2d<float> ai,texture2d<float> ring,
                      texture2d<float> quilt,texture2d<float> summit,texture2d<float> downDetail) {
     if(weight<=0.f)return base;
-    float3 raw=observed.sample(groundFilter,(image*1000.f+12.f)/1024.f).rgb;
+    float3 raw=observed.sample(groundFilter,(image*1000.f+12.f)/1024.f,
+                               gradient2d(ix*(1000.f/1024.f),iy*(1000.f/1024.f))).rgb;
     float3 col;
-    float3 high=ai.sample(meadowFilter,image).rgb;
+    float3 high=ai.sample(meadowFilter,image,gradient2d(ix,iy)).rgb;
     float2 pos=(image*1254.f-float2(775,550))/400.f;
     float edge=max(abs(pos.x-.5f),abs(pos.y-.5f));
-    float3 crest=ring.sample(meadowFilter,pos).rgb;
-    // Suppress narrow bright lines that the second imagery pass moved
-    // away from the vector path. The road pass supplies the true route.
-    float3 soft=ring.sample(groundFilter,pos,level(3.3f)).rgb;
-    float mismatch=smoothstep(.075f,.21f,crest.b-soft.b)*smoothstep(.03f,.17f,crest.r-raw.r);
-    crest=mix(crest,soft,mismatch*.88f);
-    high=mix(high,crest,(1.f-smoothstep(.40f,.497f,edge))*.85f);
+    float2 inset=(pos*1254.f-231.f)/792.f;
+    float2 nearUV=approachUV(pos*1254.f);
+    // Propagate image gradients through the affine inset transforms.
+    // No derivative here depends on another lane choosing this material.
+    float2 rx=ix*(1254.f/400.f),ry=iy*(1254.f/400.f);
+    float2 sx=rx*(1254.f/792.f),sy=ry*(1254.f/792.f);
+    constexpr float approachScale=1254.f*1254.f/(456.f*800.f);
+    float2 nx=rx*approachScale,ny=ry*approachScale;
+    float insetWeight=edgeWeight(inset),nearWeight=edgeWeight(nearUV);
+    float mismatch=0.f;
+    if(edge<.497f||insetWeight>0.f){
+        float3 crest=ring.sample(meadowFilter,pos,gradient2d(rx,ry)).rgb;
+        float3 soft=ring.sample(groundFilter,pos,level(3.3f)).rgb;
+        mismatch=smoothstep(.075f,.21f,crest.b-soft.b)*smoothstep(.03f,.17f,crest.r-raw.r);
+        crest=mix(crest,soft,mismatch*.88f);
+        high=mix(high,crest,(1.f-smoothstep(.40f,.497f,edge))*.85f);
+    }
     // Use the texture's neighbourhood to transfer detail without replacing
     // the observed colour of a parcel. Damp sharp mismatches at boundaries.
     float3 coarse=ai.sample(groundFilter,image,level(2.1f)).rgb;
@@ -1688,14 +1805,13 @@ inline float3 aerial(float3 base,float2 p,float2 image,float weight,
     // Each finer octave adds to a continuous ground layer. Fade only
     // the outer extent of an inset. Interior joins have no fade zone.
     {
-        float detail=quilt.sample(quiltFilter,image).r-128.f/255.f;
-        float2 inset=(pos*1254.f-231.f)/792.f;
-        float2 nearUV=approachUV(pos*1254.f);
-        float finer=summit.sample(quiltFilter,inset).r-128.f/255.f;
-        float nearDetail=downDetail.sample(quiltFilter,nearUV).r-128.f/255.f;
-        float offsetPath=mismatch*edgeWeight(inset);
-        float contribution=(limitContrast(detail)*.31f+limitContrast(finer)*.295f*edgeWeight(inset))*(1.f-.89f*offsetPath)
-                            +limitContrast(nearDetail)*.33f*edgeWeight(nearUV);
+        float detail=quilt.sample(quiltFilter,image,gradient2d(ix,iy)).r-128.f/255.f;
+        float finer=0.f,nearDetail=0.f;
+        if(insetWeight>0.f)finer=summit.sample(quiltFilter,inset,gradient2d(sx,sy)).r-128.f/255.f;
+        if(nearWeight>0.f)nearDetail=downDetail.sample(quiltFilter,nearUV,gradient2d(nx,ny)).r-128.f/255.f;
+        float offsetPath=mismatch*insetWeight;
+        float contribution=(limitContrast(detail)*.31f+limitContrast(finer)*.295f*insetWeight)*(1.f-.89f*offsetPath)
+                            +limitContrast(nearDetail)*.33f*nearWeight;
         float shadeWeight=clamp(luma*1.9f+.24f,.49f,1.f);
         col+=contribution*shadeWeight*float3(1.03f,1.f,.85f);
     }
@@ -1737,10 +1853,10 @@ inline float firstFieldSurface(texture2d_array<float> maps,uint slice,float2 uv,
     return -1.f;
 }
 
-inline float3 fieldSurface(float3 base,float3 originalFine,texture2d_array<float> maps,
+inline float4 fieldSurface(float3 base,texture2d_array<float> maps,
                             uint slice,float2x2 orient,float2 p,float strength,
                             float3 ray,float3 rx,float3 ry,float3 light,float beam,uint fieldReliefMode){
-    if(fieldReliefMode==0u||strength<=0.f)return originalFine;
+    if(fieldReliefMode==0u||strength<=0.f)return 0.f;
     float3 n=cross(rx,ry);
     n*=(n.z<0.f?-1.f:1.f)*rsqrt(max(dot(n,n),1.e-20f));
     float3 eye=-ray*rsqrt(max(dot(ray,ray),1.e-8f));
@@ -1750,7 +1866,7 @@ inline float3 fieldSurface(float3 base,float3 originalFine,texture2d_array<float
     float footprint=max(minor,.28f*major);
     float visible=strength*(slice==1u?smoothstep(.035f,.134f,incidence):smoothstep(.055f,.16f,incidence))*
                       (1.f-smoothstep(.055f,.22f,footprint));
-    if(visible<=0.f||n.z<.02f)return originalFine;
+    if(visible<=0.f||n.z<.02f)return 0.f;
 
     // The original 512 texels cover four metres. Alpha encodes height
     // in source texels. Slope, relative brightness and height share this
@@ -1788,51 +1904,60 @@ inline float3 fieldSurface(float3 base,float3 originalFine,texture2d_array<float
         float rise=elevation/n.z;
         for(int i=0;i<4;i++){
             float t=.25f*float(1<<i);
+            // All later samples lie still higher on the sun ray.
+            if(z+t*rise>=1.f||shade>=1.f)break;
             float lip=materialHeight(maps,slice,uv+t*dUV,lod)-z-t*rise;
             shade=max(shade,smoothstep(.035f,.25f,lip));
         }
         shade*=1.f-smoothstep(.35f,.60f,elevation);
     }
     float variation=.52f*clamp(.86f*tone+.50f*side*sun,-.55f,.67f)-.14f*sun*shade;
-    return mix(originalFine,base*variation,visible);
+    return float4(base*variation,visible);
 }
 
 // Use exactly one close texture treatment. Keep original terrain lighting,
 // mapped ways, settlement imprints and regional rivers over the soil.
+template<TerrainArea terrainArea>
 inline float3 soil(float3 base,float2 world,float d,float edge,float time,
                    texture2d<float> observed,texture2d<float> ai,texture2d<float> ring,
                    texture2d<float> tex,texture2d<float> quilt,texture2d<float> summit,
                    texture2d<float> downDetail,texture2d<float> paint,
                    texture2d<float> crops,texture2d<float> plots,texture2d<float> survey,
-                   texture2d_array<float> fieldMaps,float3 ray,float3 sun,float beam,float property,uint fieldReliefMode) {
-    float3 rx=dfdx(ray),ry=dfdy(ray);
+                   texture2d_array<float> fieldMaps,float3 ray,float3 rx,float3 ry,float3 sun,
+                   float beam,float property,uint fieldReliefMode,float cover) {
     float2 p=world-float2(8000.f,2000.f);
     float2 image=float2(p.x,5000.f-p.y)*.0002f;
     float2 dx=dfdx(p),dy=dfdy(p);
+    float2 ix=dfdx(image),iy=dfdy(image);
+    // Fully covered plots take the orthophoto directly. All derivatives
+    // used by either side of this blend must be resolved before exit.
+    if(cover>=1.f)return base;
     float2 ends=min(p,5000.f-p);
     float nearestEdge=min(ends.x,ends.y);
     float3 col=base;
     float weight=1.f;
-    if(nearestEdge>1.f){
+    if(terrainArea!=EastTerrain&&nearestEdge>1.f){
         float fade=112.f+27.f*sin((p.x+p.y)*.016f);
         float extent=smoothstep(1.f,fade,nearestEdge);
-        float clear=paint.sample(meadowFilter,image).r;
+        float clear=paint.sample(meadowFilter,image,gradient2d(ix,iy)).r;
         weight=mix(1.f,clear,extent);
-        col=aerial(base,p,image,extent*clear,observed,ai,ring,quilt,summit,downDetail);
+        col=aerial(base,ix,iy,image,extent*clear,observed,ai,ring,quilt,summit,downDetail);
     }
     if(d>=1850.f||weight<=0.f)return col;
     float width=max(length(dx),length(dy));
-    float2 src=float2(world.x,9000.f-world.y)/float2(24000.f,9000.f);
-    float4 field=crops.sample(cropFilter,src,level(0));
-    float kind=field.g*255.f;
-    float theta=max(0.f,field.r*255.f-1.f)*.01241736f;
-    float4 masks=crops.sample(exactFilter,src,level(0.f));
-    float margin=smoothstep(.08f,.96f,masks.b);
-    float eligible=field.a>0.f?masks.a:0.f;
-    // Natural meadow is class 64 without a drilled bearing. Keep mown
-    // and grazed plots on the shorter turf material.
-    bool rough=kind>48.f&&kind<100.f&&field.r<.002f;
-    if(edge>0.f){
+    float kind,theta,margin,eligible=0.f;
+    bool rough;
+    if(terrainArea==InlandTerrain||(terrainArea==AllTerrain&&edge<=0.f)){
+        float2 src=float2(world.x,9000.f-world.y)/float2(24000.f,9000.f);
+        float4 field=crops.sample(cropFilter,src,level(0));
+        kind=field.g*255.f;
+        theta=max(0.f,field.r*255.f-1.f)*.01241736f;
+        float4 masks=crops.sample(exactFilter,src,level(0.f));
+        margin=smoothstep(.08f,.96f,masks.b);
+        eligible=field.a>0.f?masks.a:0.f;
+        // Natural meadow has no drilled bearing.
+        rough=kind>48.f&&kind<100.f&&field.r<.002f;
+    }else{
         // The wider original survey uses 32 directions per class, with
         // north-positive angles. Never repeat the Ring imagery outside it.
         if(plots.get_width()!=3388u||survey.get_width()!=3388u||
@@ -1847,11 +1972,14 @@ inline float3 soil(float3 base,float2 world,float d,float edge,float time,
         // The wider survey uses transport class, blocker height and
         // shoreline distance, not the core cultivation texture's mask.
         rough=type==2u;
-        float4 tagAt=survey.sample(cropFilter,reg,level(0.f))*255.f;
-        eligible=(type!=0u&&tagAt.g<.5f&&tagAt.b<4.5f&&tagAt.a<31.5f)?
-            smoothstep(148.f,162.f,q.r*255.f)*(1.f-smoothstep(.5f,4.f,q.b*255.f)):0.f;
+        if(type!=0u&&((d<160.f&&fieldReliefMode>0u)||(type==4u&&d<570.f&&fieldReliefMode>=2u))){
+            float4 tagAt=survey.sample(cropFilter,reg,level(0.f))*255.f;
+            eligible=(tagAt.g<.5f&&tagAt.b<4.5f&&tagAt.a<31.5f)?
+                smoothstep(148.f,162.f,q.r*255.f)*(1.f-smoothstep(.5f,4.f,q.b*255.f)):0.f;
+        }
         weight*=smoothstep(134.f,158.f,q.r*255.f)*(1.f-smoothstep(3.f,76.f,q.g*255.f));
     }
+    if(weight<=0.f)return col;
     float3 before=col;
     float2 axis=float2(cos(theta),-sin(theta));
     float2x2 row=float2x2(float2(-axis.y,axis.x),float2(axis.x,axis.y));
@@ -1867,7 +1995,7 @@ inline float3 soil(float3 base,float2 world,float d,float edge,float time,
         float3 variation=groundGrain(tex,local,cell,d1,d2,p,dx,dy,scale,margin);
         float nearMask=1.f-smoothstep(780.f,1850.f,d);
         col+=clamp(variation,-.30f,.30f)*nearMask*.87f;
-        if((grain||ploughed)&&edge<=0.f) { // Regional tracks are already in pastureLight.
+        if(margin>0.f&&(grain||ploughed)&&edge<=0.f) { // Regional tracks are already in pastureLight.
             float bend=local.x+1.42f*sin(.018f*local.y+theta);
             float track=abs(abs(fract(bend/22.f)*22.f-11.f)-.86f);
             float aa=max(.075f,.42f*width);
@@ -1877,22 +2005,24 @@ inline float3 soil(float3 base,float2 world,float d,float edge,float time,
             col*=1.f+nearMask*margin*(line-.22f*tram+wind*.016f*float(grain));
         }
     }
-    if(d<180.f){
-        float3 fine=groundGrain(tex,p,cell,dx,dy,p,dx,dy,1.f/7.34f,margin);
+    if(d<160.f){
         float nearWeight=1.f-smoothstep(27.f,160.f,d);
-        float3 originalFine=clamp(fine,-.35f,.32f)*.89f;
         uint slice=grain?2u:ploughed?1u:rough?3u:0u;
         float inside=grain||ploughed?margin:mix(.56f,1.f,margin);
         float strength=(property>.5f?0.f:eligible)*inside*smoothstep(.25f,6.f,abs(edge));
-        if(nearWeight>0.f)
-            col+=fieldSurface(col,originalFine,fieldMaps,slice,orient,p,
-                              strength,ray,rx,ry,sun,beam,fieldReliefMode)*nearWeight;
+        float4 relief=fieldSurface(col,fieldMaps,slice,orient,p,strength,ray,rx,ry,sun,beam,fieldReliefMode);
+        // The registered material fully replaces the fine grain at full
+        // strength. Keep both textures throughout the continuous blend.
+        float3 fine=0.f;
+        if(relief.a<1.f)
+            fine=clamp(groundGrain(tex,p,cell,dx,dy,p,dx,dy,1.f/7.34f,margin),-.35f,.32f)*.89f;
+        col+=mix(fine,relief.rgb,relief.a)*nearWeight;
     }
     // A plough throw is larger than the clods encoded in the original
     // material. Vary pitch, local soil colour and height continuously
     // along the same parcel bearing as the tyre model. Filter across
     // the mouldboard, so long oblique views retain rows without moire.
-    if(ploughed&&fieldReliefMode>=2u&&d<570.f&&margin>.004f&&property<.5f){
+    if(ploughed&&eligible>0.f&&fieldReliefMode>=2u&&d<570.f&&margin>.004f&&property<.5f){
         float2 q=orient*world;
         float2 e=orient*dx,g=orient*dy;
         float across=abs(e.x)+abs(g.x);
@@ -2001,6 +2131,7 @@ inline float selfShade(texture2d<float> map,float2 p,float2 cell,float span,floa
     float shade=0.f;
     for(int i=0;i<4;i++){
         float t=.135f*float(1<<i);
+        if(z+t*rise>=1.f||shade>=1.f)break;
         float lip=layerAt<plot>(map,p+t*advance,cell,span,mip).a-z-t*rise;
         shade=max(shade,smoothstep(.025f,.21f,lip));
     }
@@ -2150,15 +2281,17 @@ inline float2 addShelter(float2 base,float2 extra,int band,float d2,float scale)
 }
 inline float2 canopyLight(float2 p,float d,float foot,float scale,constant float4* bake,
                           texture2d<float> fine,texture2d<float> broad){
-    if(d>=1400.f||bake[0].z==0.f)return 0.f;
+    float farFade=min(1400.f,2740.f*scale);
+    if(d>=farFade||bake[0].z==0.f)return 0.f;
     float mixFar=smoothstep(138.f,218.f,d);
     float2 nearA=0.f,farA=0.f;
     if(mixFar<1.f){
         float2 uv=(p-bake[0].xy)*float2(1,-1)*bake[0].z+.5f;
         float mip=clamp(log2(max(1.f,foot/bake[0].w))+.58f,.58f,4.f);
-        nearA.x=fine.sample(leaves,uv,level(mip)).r;
-        // Soften the skylight footprint to at least 1.25 metres.
-        nearA.y=fine.sample(leaves,uv,level(max(mip,log2(1.25f/bake[0].w)))).g;
+        nearA=fine.sample(leaves,uv,level(mip)).rg;
+        // Reuse the same sample if the skylight is already soft enough.
+        float soft=log2(1.25f/bake[0].w);
+        if(soft>mip)nearA.y=fine.sample(leaves,uv,level(soft)).g;
     }
     if(mixFar>0.f){
         float2 offset=(p-bake[1].xy)*float2(1,-1);
@@ -2171,15 +2304,21 @@ inline float2 canopyLight(float2 p,float d,float foot,float scale,constant float
         if(d<715.f){
             float2 sub=(offset/2048.f+.5f)*float2(.5f,1.f/3.f)+float2(0,2.f/3.f);
             float lod=clamp(log2(max(1.f,foot*.5f)),0.f,4.f);
-            float4 regional=broad.sample(leaves,sub+float2(.5f,0),level(lod));
-            farA=addShelter(farA,regional.rg,2,d*d,scale);
+            float regionWeight=elements::arrival(2,d*d,scale);
+            if(regionWeight>0.f){
+                float2 regional=broad.sample(leaves,sub+float2(.5f,0),level(lod)).rg;
+                farA+=(1.f-farA)*regional*regionWeight;
+            }
             if(d<620.f){
-                float4 home=broad.sample(leaves,sub,level(lod));
-                farA=addShelter(addShelter(farA,home.rg,6,d*d,scale),home.ba,7,d*d,scale);
+                float a=elements::arrival(6,d*d,scale),b=elements::arrival(7,d*d,scale);
+                if(a>0.f||b>0.f){
+                    float4 home=broad.sample(leaves,sub,level(lod));
+                    farA+=(1.f-farA)*home.rg*a;
+                    farA+=(1.f-farA)*home.ba*b;
+                }
             }
         }
     }
-    float farFade=min(1400.f,2740.f*scale);
     return mix(nearA,farA,mixFar)*(1.f-smoothstep(min(840.f,.60f*farFade),farFade,d));
 }
 
@@ -2330,6 +2469,7 @@ inline float3 scarpMeadow(float3 colour,float3 p,float d,float foot,float rim,
     }
     return mix(colour,grass*light,scale);
 }
+template<TerrainArea terrainArea,bool clear=false>
 inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,texture2d<float> detailMap,texture2d<float> dials,texture2d<float> woodland,texture2d<float> observed,texture2d<float> masonry,
         texture2d<float> water, texture2d<float> depthCloud,
         texture2d<float> cultivation, texture2d<float> regional,texture2d<float> survey,texture2d<float> plots, texture2d<float> castLight,
@@ -2341,7 +2481,8 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
         texture2d<float> nearHills,texture2d<float> farHills,depth2d<float> aircraftDepth,
         texture2d<float> projection,depth2d<float> roofs,texture2d<float> clubs,
         depth2d<float> actors,constant float4* actorFrame,texture2d<float> crewAtlas) {
-    bool day=cam.motion.z>0.f;
+    if(terrainArea!=AllTerrain){in.kind=0.f;in.arrival=1.f;}
+    bool day=clear||cam.motion.z>0.f;
     if(in.kind>1.875f)return instrumentColour(in,cam,dials,detailMap,aircraftDepth,nearHills,farHills);
     float coverage=1.f;
     float d=length(in.ray);
@@ -2353,7 +2494,7 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
     float groundFoot=max(length(gradX),length(gradY));
     bool groundReceiver=in.kind<.5f||in.kind>1.625f||in.kind==elements::stalkTag()||in.kind==elements::trackTag();
     float2 terrainLight=hillLight(p,cam,nearHills,farHills,!groundReceiver,groundReceiver&&reliefMode>1u);
-    float cloudSun=day?beamAt(p,cam,castLight):1.f;
+    float cloudSun=day&&!clear?beamAt(p,cam,castLight):1.f;
     float directSun=cloudSun*terrainLight.x;
     bool skinSurface=in.kind==1.02734375f||in.kind==1.07421875f;
     bool clothSurface=in.kind==1.03125f||in.kind==1.0703125f;
@@ -2485,7 +2626,7 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
         float loss=lamp*max(0.f,face)*(1.f-directSun)+(.19f+.16f*low)*back*(1.35f-.68f*open);
         rgb*=1.f-float3(1.f,.945f,.79f)*loss*smoothstep(.0f,.10f,cam.sun.z);
     }
-    auto relief=settlement::reliefView(in.ray,dfdx(in.ray),dfdy(in.ray),cam.sun.xyz,directSun,reliefMode);
+    auto relief=settlement::reliefView(in.ray,dxRay,dyRay,cam.sun.xyz,directSun,reliefMode);
     if(in.kind>1.625f){
         float2 dx=dfdx(in.normal.xy),dy=dfdy(in.normal.xy);
         if(in.normal.z>10.5f){
@@ -2568,17 +2709,21 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
         if(cam.centre.w>1.5f)coverage=in.normal.z;
     }else if(in.kind<.5f){
         float2 uv=float2(p.x/24000.f,1.f-p.y/9000.f);
-        float edge=max(max(-p.x,p.x-24000.f),max(-p.y,p.y-9000.f));
-        float fade=regional.get_width()==10800u?smoothstep(-280.f,0.f,edge):0.f;
+        // Every use of the distance to the core boundary is saturated
+        // by 280 m, including the soil, survey and verge transitions.
+        float edge=terrainArea==InlandTerrain?-600.f:terrainArea==EastTerrain?600.f:
+                   max(max(-p.x,p.x-24000.f),max(-p.y,p.y-9000.f));
+        float fade=terrainArea==InlandTerrain?0.f:terrainArea==EastTerrain?1.f:
+                   regional.get_width()==10800u?smoothstep(-280.f,0.f,edge):0.f;
         float3 colour=0.f;
         if(fade<1.f)colour=ortho.sample(terrainSampler,uv).rgb;
         if(fade>0.f){
             float2 wideUV=atlasUV(p.xy);
             float2 footprint=float2(1.f/108000.f,-1.f/47200.f);
-            float border=rimWeight(p.xy);
+            float border=terrainArea==EastTerrain?0.f:rimWeight(p.xy);
             float3 base=0.f;
             if(border<1.f)base=regional.sample(terrainSampler,wideUV,gradient2d(gradX*footprint,gradY*footprint)).rgb;
-            if(cam.breeze.springCover>.001f&&p.x> -41000.f&&p.x< -27400.f&&p.y>30500.f&&p.y<40300.f){
+            if(terrainArea==AllTerrain&&cam.breeze.springCover>.001f&&p.x> -41000.f&&p.x< -27400.f&&p.y>30500.f&&p.y<40300.f){
                 float2 src=float2(40300.f-p.y,p.x+41000.f)*.1f;
                 float stripe=floor(src.y/680.f);
                 float2 pos=float2(8780.f+1020.f*stripe,4020.f-680.f*stripe)+src;
@@ -2593,17 +2738,16 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
             if(border>0.f)base=mix(base,rimColour(regional,p.xy,groundFoot),border);
             colour=mix(colour,base,fade);
         }
-        float home=edge<=0.f?round(ortho.sample(parcels,uv,level(0.f)).a*255.f):0.f;
+        float home=d<1450.f&&edge<=0.f?round(ortho.sample(parcels,uv,level(0.f)).a*255.f):0.f;
         float4 use=0.f;
         if(d<1450.f){
             if(edge<=0.f)use=settlement::weights(ortho,uv,home);
             else use.xy=regionalSurfaces(p.xy,plots);
         }
-        // Keep derivative evaluation continuous across material boundaries.
-        float3 fieldColour=chanctonbury::soil(colour,p.xy,d,edge,cam.eye.w,observed,fields,ring,materials,
-                                quilt,summit,downDetail,paint,cultivation,plots,survey,
-                                fieldMaps,in.ray,cam.sun.xyz,directSun,home,reliefMode);
         float w=saturate(dot(use,float4(1)))*(1.f-smoothstep(1100.f,1450.f,d));
+        float3 fieldColour=chanctonbury::soil<terrainArea>(colour,p.xy,d,edge,cam.eye.w,observed,fields,ring,materials,
+                                quilt,summit,downDetail,paint,cultivation,plots,survey,
+                                fieldMaps,in.ray,dxRay,dyRay,cam.sun.xyz,directSun,home,reliefMode,w);
         float3 ground=mix(fieldColour,colour,w);
         float4 landUse=use;
         if(edge>0.f)landUse.y=0.f;
@@ -2616,7 +2760,7 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
             landUse+=amount*float4(.84f*verge,0,.58f*(1.f-verge),0);
         }
         float2 groundPoint=p.xy;
-        if(d<274.f&&home>1.5f&&home<5.5f&&propertyArea.z>0.f){
+        if(d<274.f&&home>1.5f&&home<5.5f&&propertyArea.z>0.f&&w>0.f){
             ground=settlement::property(ground,p.xy,d,groundFoot,relief,propertyArea,
                                         lots,lotProfile,landUse,groundPoint);
         }
@@ -2627,53 +2771,60 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
             float4 q=nearbySample(p.xy,survey);
             float bank=q.r*255.f, path=q.g*255.f,code=q.a*(255.f/32.f);
             bankDistance=(bank-128.f)*.25f;tarmac=path;
-            float outside=elements::ease((edge+6.f)/11.f);
+            float outside=terrainArea==InlandTerrain?0.f:terrainArea==EastTerrain?1.f:elements::ease((edge+6.f)/11.f);
             float3 viewRay=in.ray/d;
-            float shadow=0.f,occ=0.f;
-            if(outside>0.f||bank<190.f){
-                // Occluded sky reflections still use the bank survey.
-                // Buildings cast once after applying all ground materials.
-                if(bank<140.f){
-                    for(int j=0;j<4;j++){
-                        float dist=j==0?3.f:j==1?8.f:j==2?16.f:30.f;
-                        float h=nearbyHeight(p.xy+viewRay.xy*dist,survey);
-                        occ=max(occ,elements::ease((h+viewRay.z*dist)*.37f));
+            float foot=cam.forward.w*dot(in.ray,cam.forward.xyz)/sqrt(max(.055f,abs(viewRay.z)));
+            // On dry core pixels the regional crop, paving and shadow
+            // terms vanish. reachLight noise is bounded by +/-1.01.
+            // At 9 m the bank tint vanishes even at peak noise. The
+            // second bound also rules out the widest water footprint.
+            bool dryCore=outside==0.f&&code<=1.f&&bankDistance>=max(9.f,3.2f+.60f*foot);
+            if(!dryCore){
+                float shadow=0.f,occ=0.f;
+                if(outside>0.f||bank<190.f){
+                    // Occluded sky reflections still use the bank survey.
+                    // Buildings cast once after applying all ground materials.
+                    if(bank<140.f){
+                        for(int j=0;j<4;j++){
+                            float dist=j==0?3.f:j==1?8.f:j==2?16.f:30.f;
+                            float h=nearbyHeight(p.xy+viewRay.xy*dist,survey);
+                            occ=max(occ,elements::ease((h+viewRay.z*dist)*.37f));
+                        }
                     }
                 }
-            }
-            float foot=cam.forward.w*dot(in.ray,cam.forward.xyz)/sqrt(max(.055f,abs(viewRay.z)));
-            float fine=detailMap.sample(tiles,p.xy*.064f,level(clamp(log2(max(1.f,32.768f*foot)),0.f,5.f))).r;
-            float broad=detailMap.sample(tiles,p.xy*.0098f,level(clamp(log2(max(1.f,5.018f*foot)),0.f,5.f))).r;
-            float glint=bank<144.f?detailMap.sample(tiles,p.xy*.108f-float2(cam.breeze.travel*.003f,0.f),
-                      level(clamp(log2(max(1.f,55.296f*foot)),0.f,5.f))).r:.5f;
-            float2 plotUV=nearbyUV(p.xy);
-            float parcel=outside>0.f?floor(plots.sample(parcels,plotUV,level(0.f)).r*255.f+.5f):0.f;
-            auto coat=elements::reachLight(cam.breeze,p.x,p.y,d,foot,viewRay.x,viewRay.y,viewRay.z,
-                        cam.sun.x,cam.sun.y,cam.sun.z,rgb.r,rgb.g,rgb.b,bank,path,code,shadow,occ,
-                        fine,broad,glint,outside,parcel);
-            float rim=0.f;
-            if(parcel>.5f){
-                float2 cultivation=plots.sample(skyLayer,plotUV,level(0.f)).gb*255.f;
-                rim=cultivation.x;
-                auto wind=cam.breeze;
-                if(wind.load>0.f){
-                    float2 axis=float2(wind.east,wind.north);
-                    wind.load*=elements::fieldExposure(nearbyHeight(p.xy-6.f*axis,survey),
-                        nearbyHeight(p.xy-14.f*axis,survey),nearbyHeight(p.xy-29.f*axis,survey));
+                float fine=detailMap.sample(tiles,p.xy*.064f,level(clamp(log2(max(1.f,32.768f*foot)),0.f,5.f))).r;
+                float broad=detailMap.sample(tiles,p.xy*.0098f,level(clamp(log2(max(1.f,5.018f*foot)),0.f,5.f))).r;
+                float glint=bank<144.f?detailMap.sample(tiles,p.xy*.108f-float2(cam.breeze.travel*.003f,0.f),
+                          level(clamp(log2(max(1.f,55.296f*foot)),0.f,5.f))).r:.5f;
+                float2 plotUV=nearbyUV(p.xy);
+                float parcel=outside>0.f?floor(plots.sample(parcels,plotUV,level(0.f)).r*255.f+.5f):0.f;
+                auto coat=elements::reachLight(cam.breeze,p.x,p.y,d,foot,viewRay.x,viewRay.y,viewRay.z,
+                            cam.sun.x,cam.sun.y,cam.sun.z,rgb.r,rgb.g,rgb.b,bank,path,code,shadow,occ,
+                            fine,broad,glint,outside,parcel);
+                float rim=0.f;
+                if(parcel>=32.f&&bank>=141.f&&path<59.f&&q.b*255.f<=14.f&&d<2580.f){
+                    float2 cultivation=plots.sample(skyLayer,plotUV,level(0.f)).gb*255.f;
+                    rim=cultivation.x;
+                    auto wind=cam.breeze;
+                    if(wind.load>.001f&&parcel>=64.f&&parcel<128.f){
+                        float2 axis=float2(wind.east,wind.north);
+                        wind.load*=elements::fieldExposure(nearbyHeight(p.xy-6.f*axis,survey),
+                            nearbyHeight(p.xy-14.f*axis,survey),nearbyHeight(p.xy-29.f*axis,survey));
+                    }
+                    coat=elements::pastureLight(wind,coat,p.x,p.y,d,foot,parcel,rim,bank,path,q.b*255.f,shadow,fine,broad,outside,cultivation.y);
                 }
-                coat=elements::pastureLight(wind,coat,p.x,p.y,d,foot,parcel,rim,bank,path,q.b*255.f,shadow,fine,broad,outside,cultivation.y);
+                rgb=float3(coat.r,coat.g,coat.b);
+                if(reliefMode>1u&&parcel>=64.f&&parcel<96.f&&bank>149.f&&path<4.f&&q.b<.02f&&d<860.f&&p.z>68.f){
+                    float pixel=max(foot,max(groundFoot,max(abs(dxRay.z),abs(dyRay.z))));
+                    rgb=scarpMeadow(rgb,p,d,pixel,rim,fine,broad,directSun,cam,nearHills);
+                }
+                // Regional parking is paved inside reachLight. Apply the
+                // filtered stone residual after its surface colour is resolved.
+                if(edge>0.f&&use.y>.001f)
+                    rgb=settlement::detail(rgb,float4(0,use.y,0,0),p.xy,groundFoot,d,gardens,backGarden,relief);
             }
-            rgb=float3(coat.r,coat.g,coat.b);
-            if(reliefMode>1u&&parcel>=64.f&&parcel<96.f&&bank>149.f&&path<4.f&&q.b<.02f&&d<860.f&&p.z>68.f){
-                float pixel=max(foot,max(groundFoot,max(abs(dxRay.z),abs(dyRay.z))));
-                rgb=scarpMeadow(rgb,p,d,pixel,rim,fine,broad,directSun,cam,nearHills);
-            }
-            // Regional parking is paved inside reachLight. Apply the
-            // filtered stone residual after its surface colour is resolved.
-            if(edge>0.f&&use.y>.001f)
-                rgb=settlement::detail(rgb,float4(0,use.y,0,0),p.xy,groundFoot,d,gardens,backGarden,relief);
         }
-        if(p.y<2400.f&&p.z<3.4f&&regional.get_width()==10800u){
+        if(terrainArea==AllTerrain&&p.y<2400.f&&p.z<3.4f&&regional.get_width()==10800u){
             float salt=saltWeight(regional,p.xy,groundFoot)*(1.f-smoothstep(1.7f,3.4f,p.z));
             if(salt>.001f){
                 float sparkle=0.f;
@@ -2682,11 +2833,11 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
                 rgb=mix(rgb,ocean,salt);
             }
         }
-        if(p.y< -9700.f&&p.x>48400.f&&p.x<53600.f&&d<5110.f)
+        if(terrainArea==AllTerrain&&p.y< -9700.f&&p.x>48400.f&&p.x<53600.f&&d<5110.f)
             rgb=haven(rgb,p,in.normal.xy*2.f-1.f,d,max(groundFoot,max(abs(dxRay.z),abs(dyRay.z))),
                       bankDistance,channel,tarmac,directSun,cam,detailMap,reliefMode>1u);
         auto local=elements::airside(p.x,p.y);
-        if(local.u>=0.f&&clubs.get_width()==2304u){
+        if(terrainArea==AllTerrain&&local.u>=0.f&&clubs.get_width()==2304u){
             float2 tile=float2(local.u,local.v)/float2(2304.f,4096.f);
             float pitch=local.v>=2400.f&&local.u<1560.f?.5f:1.f;
             float2 step=float2(1.f/2304.f,-1.f/4096.f)*pitch;
@@ -2772,8 +2923,11 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
     float openSky=1.f;
     if(groundReceiver&&d<1910.f){
         float2 crown=canopyLight(p.xy,d,groundFoot,cam.render.x,bake,closeMask,wideMask);
-        float occ=houseMask(p,d,-1.f,cam,roofs);
-        occ=max(occ,movingShade(p,d,cam,actors,actorFrame));
+        float occ=0.f;
+        if(directSun>0.f||crown.y>0.f){
+            occ=houseMask(p,d,-1.f,cam,roofs);
+            if(occ<1.f)occ=max(occ,movingShade(p,d,cam,actors,actorFrame));
+        }
         float sunlit=skylight::castFade(d,cam.sun.z,directSun);
         // A single cast term prevents a double shadow against a house.
         float shade=max(occ,.92f*crown.x);
@@ -2784,7 +2938,7 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
         float shelter=crown.y*(1.f-.52f*occ)*(1.f-.28f*saturate(shade*sunlit));
         rgb*=1.f-float3(.295f,.265f,.225f)*shelter;
     }
-    if(!groundReceiver&&in.kind==1.5f&&d<1910.f){
+    if(!groundReceiver&&in.kind==1.5f&&d<1910.f&&directSun>0.f){
         float3 facing=cross(dxRay,dyRay);
         facing*=rsqrt(max(dot(facing,facing),1.e-22f));
         if(dot(facing,in.ray)>0.f)facing=-facing;
@@ -2808,11 +2962,11 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
         if(in.kind==1.06640625f)rgb=in.c;
         float glare=dot(normalize(in.ray),cam.sun.xyz);
         float direct=1.f;
-        if(d>260.f&&d<8400.f)direct=beamAt(cam.eye.xyz+.54f*in.ray,cam,castLight);
+        if(!clear&&d>260.f&&d<8400.f)direct=beamAt(cam.eye.xyz+.54f*in.ray,cam,castLight);
         auto air=skylight::airlight(glare,cam.eye.z,d,direct,cam.sun.z);
         rgb=mix(linearLight(float3(air.r,air.g,air.b))*1.28f,rgb,aerialTransmission(d,p.z,glare,cam));
         float airPath=d;
-        if(cam.eye.z>500.f||p.z>500.f||cam.motion.z>=8.f||cam.breeze.extinction>0.f){
+        if(!clear&&(cam.eye.z>500.f||p.z>500.f||cam.motion.z>=8.f||cam.breeze.extinction>0.f)){
             float2 uv=onscreen(in.clip.xy,cam);
             float2 rg=depthCloud.sample(firstHit,uv,level(0.f)).rg;
             float front=(rg.x+rg.y*256.f)*255.f;
@@ -2820,9 +2974,9 @@ inline float4 surfaceColour(Vary in,constant Camera& cam,texture2d<float> ortho,
                 rgb=throughCloud(rgb,uv,water,in.ray/d,front,cam,projection,airPath);
             }
         }
-        rgb=scatterPath(rgb,in.ray/d,airPath,cam,castLight,nearHills,farHills);
-        rgb=scatterRain(rgb,onscreen(in.clip.xy,cam),in.ray/d,d,cam,depthCloud,castLight,nearHills,farHills);
-        rgb=fogVolume(rgb,in.ray/d,airPath,cam);
+        rgb=scatterPath<clear>(rgb,in.ray/d,airPath,cam,castLight,nearHills,farHills);
+        if(!clear)rgb=scatterRain(rgb,onscreen(in.clip.xy,cam),in.ray/d,d,cam,depthCloud,castLight,nearHills,farHills);
+        if(!clear)rgb=fogVolume(rgb,in.ray/d,airPath,cam);
         return displayColour(rgb,coverage);
     }
     rgb+=float3(1.f,.91f,.78f)*(.28f*seaGlint*directSun);
@@ -2846,25 +3000,33 @@ fragment float4 landColour(Vary in [[stage_in]],constant Camera& cam [[buffer(1)
         depth2d<float> actors [[texture(34)]],constant float4* actorFrame [[buffer(7)]],
         texture2d<float> crewAtlas [[texture(35)]],texture2d<float> portrait [[texture(36)]]) {
     if(in.kind==2.0625f)return faceLight(in,cam,portrait,aircraftDepth,nearHills,farHills);
-    auto lit=surfaceColour(in,cam,ortho,detailMap,dials,woodland,observed,masonry,water,depthCloud,cultivation,regional,survey,plots,castLight,fields,ring,materials,quilt,summit,downDetail,paint,fieldMaps,bake,closeMask,wideMask,gardens,backGarden,lots,propertyArea,lotProfile,reliefMode,nearHills,farHills,aircraftDepth,projection,roofs,clubs,actors,actorFrame,crewAtlas);
+    auto lit=surfaceColour<AllTerrain>(in,cam,ortho,detailMap,dials,woodland,observed,masonry,water,depthCloud,cultivation,regional,survey,plots,castLight,fields,ring,materials,quilt,summit,downDetail,paint,fieldMaps,bake,closeMask,wideMask,gardens,backGarden,lots,propertyArea,lotProfile,reliefMode,nearHills,farHills,aircraftDepth,projection,roofs,clubs,actors,actorFrame,crewAtlas);
     return in.kind==0.f?slopeTint(lit,in.ray,cam,flow):lit;
 }
-fragment float4 terrainColour(Vary in [[stage_in]],constant Camera& cam [[buffer(1)]],texture2d<float> ortho [[texture(0)]],texture2d<float> detailMap [[texture(2)]],texture2d<float> dials [[texture(3)]],texture2d<float> woodland [[texture(4)]],texture2d<float> observed [[texture(5)]],texture2d<float> masonry [[texture(6)]],
-        texture2d<float> water [[texture(7)]], texture2d<float> depthCloud [[texture(8)]],
-        texture2d<float> cultivation [[texture(10)]], texture2d<float> regional [[texture(11)]],texture2d<float> survey [[texture(12)]],texture2d<float> plots [[texture(13)]], texture2d<float> castLight [[texture(9)]],
-        texture2d<float> fields [[texture(18)]], texture2d<float> ring [[texture(19)]], texture2d<float> materials [[texture(20)]], texture2d<float> quilt [[texture(21)]], texture2d<float> summit [[texture(22)]], texture2d<float> downDetail [[texture(23)]], texture2d<float> paint [[texture(24)]],texture2d_array<float> fieldMaps [[texture(25)]],
-        constant float4* bake [[buffer(2)]],texture2d<float> closeMask [[texture(26)]],texture2d<float> wideMask [[texture(27)]],
-        texture2d<float> gardens [[texture(28)]],texture2d<float> backGarden [[texture(29)]],
-        texture2d<float> lots [[texture(30)]],constant float4& propertyArea [[buffer(3)]],
-        texture2d<float> lotProfile [[texture(17)]],constant uint& reliefMode [[buffer(4)]],
-        texture2d<float> nearHills [[texture(14)]],texture2d<float> farHills [[texture(16)]],depth2d<float> aircraftDepth [[texture(15)]],
-        texture2d<float> projection [[texture(31)]],depth2d<float> roofs [[texture(32)]],constant SlopeField& flow [[buffer(6)]],texture2d<float> clubs [[texture(33)]],
-        depth2d<float> actors [[texture(34)]],constant float4* actorFrame [[buffer(7)]],
-        texture2d<float> crewAtlas [[texture(35)]]) {
-    in.kind=0.f;in.arrival=1.f;
-    auto lit=surfaceColour(in,cam,ortho,detailMap,dials,woodland,observed,masonry,water,depthCloud,cultivation,regional,survey,plots,castLight,fields,ring,materials,quilt,summit,downDetail,paint,fieldMaps,bake,closeMask,wideMask,gardens,backGarden,lots,propertyArea,lotProfile,reliefMode,nearHills,farHills,aircraftDepth,projection,roofs,clubs,actors,actorFrame,crewAtlas);
-    return in.kind==0.f?slopeTint(lit,in.ray,cam,flow):lit;
+// Export three fragment entry points with the same binding layout.
+// Use a single declaration so adding a texture cannot desynchronise them.
+#define DOWNS_TERRAIN(name, region, clearAir)  \
+fragment float4 name(Vary in [[stage_in]],constant Camera& cam [[buffer(1)]],texture2d<float> ortho [[texture(0)]],texture2d<float> detailMap [[texture(2)]],texture2d<float> dials [[texture(3)]],texture2d<float> woodland [[texture(4)]],texture2d<float> observed [[texture(5)]],texture2d<float> masonry [[texture(6)]], \
+        texture2d<float> water [[texture(7)]], texture2d<float> depthCloud [[texture(8)]], \
+        texture2d<float> cultivation [[texture(10)]], texture2d<float> regional [[texture(11)]],texture2d<float> survey [[texture(12)]],texture2d<float> plots [[texture(13)]], texture2d<float> castLight [[texture(9)]], \
+        texture2d<float> fields [[texture(18)]], texture2d<float> ring [[texture(19)]], texture2d<float> materials [[texture(20)]], texture2d<float> quilt [[texture(21)]], texture2d<float> summit [[texture(22)]], texture2d<float> downDetail [[texture(23)]], texture2d<float> paint [[texture(24)]],texture2d_array<float> fieldMaps [[texture(25)]], \
+        constant float4* bake [[buffer(2)]],texture2d<float> closeMask [[texture(26)]],texture2d<float> wideMask [[texture(27)]], \
+        texture2d<float> gardens [[texture(28)]],texture2d<float> backGarden [[texture(29)]], \
+        texture2d<float> lots [[texture(30)]],constant float4& propertyArea [[buffer(3)]], \
+        texture2d<float> lotProfile [[texture(17)]],constant uint& reliefMode [[buffer(4)]], \
+        texture2d<float> nearHills [[texture(14)]],texture2d<float> farHills [[texture(16)]],depth2d<float> aircraftDepth [[texture(15)]], \
+        texture2d<float> projection [[texture(31)]],depth2d<float> roofs [[texture(32)]],constant SlopeField& flow [[buffer(6)]],texture2d<float> clubs [[texture(33)]], \
+        depth2d<float> actors [[texture(34)]],constant float4* actorFrame [[buffer(7)]], \
+        texture2d<float> crewAtlas [[texture(35)]]) { \
+    in.kind=0.f;in.arrival=1.f; \
+    auto lit=surfaceColour<region,clearAir>(in,cam,ortho,detailMap,dials,woodland,observed,masonry,water,depthCloud,cultivation,regional,survey,plots,castLight,fields,ring,materials,quilt,summit,downDetail,paint,fieldMaps,bake,closeMask,wideMask,gardens,backGarden,lots,propertyArea,lotProfile,reliefMode,nearHills,farHills,aircraftDepth,projection,roofs,clubs,actors,actorFrame,crewAtlas); \
+    return in.kind==0.f?slopeTint(lit,in.ray,cam,flow):lit; \
 }
+DOWNS_TERRAIN(terrainColour, AllTerrain,false)
+DOWNS_TERRAIN(inlandColour, InlandTerrain,false)
+DOWNS_TERRAIN(clearInland, InlandTerrain,true)
+DOWNS_TERRAIN(eastColour, EastTerrain,false)
+#undef DOWNS_TERRAIN
 
 
 inline float3 cabinAxes(float3 v,constant float4* frame){

@@ -5,47 +5,9 @@
 namespace fronts {
 using soaring::Cloud;
 using soaring::Field;
-struct Recipe {
-    Pattern pattern;int day;
-    double heating,moisture,rough,amount,celsius,bearing,knots;
-};
-// This profile uses only ground-air information. The user can override
-// the heating, humidity and depth independently after choosing a dry day.
-struct AirMass {double heating,moisture,depth;};
-inline AirMass mixedLayer(double dryness){
-    double d=2.*std::clamp(dryness,0.,1.)-1.;
-    return {.01*std::round(113.+11.*d),-.0001*std::round(5.+5.*d),.01*std::round(123.+20.*d)};
-}
-inline bool natural(Pattern p){return p==Ordinary||p==HighBases;}
-inline constexpr Recipe choices[]={
-    {Ordinary,soaring::Fair,1,0,.35,.7,0,24,10},
-    {Overgrowth,soaring::Fair,1.09,.00049,.39,.73,1,263,10},
-    {Stratus,soaring::Fair,.42,.0008,.13,.79,-2,244,12},
-    {HillFog,soaring::Fair,.38,.0012,.19,.71,-4,346,15},
-    {GroundFog,soaring::Fair,.33,.0010,.07,.76,-5,42,3},
-    {Mist,soaring::Fair,.69,.0005,.14,.61,-2,162,6},
-    {Drizzle,soaring::Fair,.48,.0011,.24,.62,-3,233,12},
-    {Showers,soaring::Fair,1.07,.0014,.46,.72,0,249,14},
-    {Thunder,soaring::Fair,1.22,.0014,.67,.84,3,211,13},
-    {Strong,soaring::Fair,1.34,-.0001,.49,.75,4,290,8},
-    {SeaBreeze,soaring::Fair,1.12,.0001,.36,.8,3,355,7},
-    {HighBases,soaring::Fair,1.20,-.0008,.37,.80,2,313,9}
-};
-static_assert(sizeof(choices)/sizeof(*choices)==Count);
-inline void apply(Weather& w,Pattern pattern) {
-    const auto& r=choices[pattern];w.pattern=pattern;w.day=r.day;
-    w.heating=r.heating;w.moisture=r.moisture;w.turbulence=r.rough;
-    w.development=r.amount;w.temperatureBias=r.celsius;
-    w.mixingDepth=1.;
-    if(pattern==HighBases){
-        auto a=mixedLayer(w.development);
-        w.heating=a.heating;w.moisture=a.moisture;w.mixingDepth=a.depth;
-    }
-    w.speed=r.knots*(1852./3600.);w.from=r.bearing*M_PI/180.;
-}
-inline int menuIndex(const Weather& w){return w.pattern==Ordinary?w.day:4+int(w.pattern);}
 inline double clip(double x){return std::clamp(x,0.,1.);}
 inline double fade(double x){x=clip(x);return x*x*(3.-2.*x);}
+#include "AirMass.hpp"
 inline double sq(double x){return x*x;}
 inline double bell(double x){return std::abs(x)>4.?0.:std::exp(-x*x);}
 inline uint32_t key(int x,int y,uint32_t seed){
@@ -56,55 +18,21 @@ inline double pick(uint32_t seed,int k){return (key(k,int(seed),seed)>>8)*(1./16
 inline bool sheet(Pattern p){return p==Stratus||p==HillFog||p==Drizzle;}
 inline bool convectiveRain(Pattern p){return p==Showers||p==Thunder;}
 inline bool foggy(Pattern p){return p==Mist||p==HillFog||p==GroundFog;}
+inline bool adjustableBase(int day,Pattern p){
+    return (day==soaring::Fair||day==soaring::Shear)&&!foggy(p);
+}
+inline double targetBase(const Weather& w){
+    return adjustableBase(w.day,w.pattern)?w.cloudBaseMSL:0.;
+}
 inline bool dense(Pattern p){return sheet(p)||p==GroundFog||p==Mist;}
 inline double amount(const Weather& w){return clip(w.development);}
 
-// 3 km knots derived from the southern landfall in Air50, smoothing
-// harbour mouths. No fictitious coast at the edge of the northern arm.
-inline double coast(double x){
-    constexpr double shore[]={-9.6,-9.8,-9.4,-9.5,-10.1,-10.3,-11.6,-12.8,-14.3,-11.9,
-        -9.8,-9.,-8.4,-7.4,-7.,-6.8,-6.7,-6.3,-5.6,-4.5,-3.8,-3.4,-3.8,-4.2,-4.9,-5.8,
-        -6.8,-7.8,-8.2,-9.5,-10.8,-11.6,-12.2,-10.4,-7.4,-3.6};
-    double r=std::clamp((x+40500.)/3000.,0.,34.99999);int i=int(r);
-    double d=r-i;
-    // Three neighbouring stations define the advancing, rounded nose.
-    auto along=[&](int k){return shore[std::clamp(k,0,35)];};
-    double a=.23*along(i-1)+.54*along(i)+.23*along(i+1);
-    double b=.23*along(i)+.54*along(i+1)+.23*along(i+2);
-    return (a+d*(b-a))*1000.;
-}
-inline double front(const Weather& w,double x,double elapsed){
-    double offshore=std::cos(w.from)*w.speed;
-    double advance=std::clamp(1.75+.8*amount(w)-.20*offshore,.35,3.8);
-    double hours=(elapsed+w.epoch)/3600.;
-    double ripple=375.*std::sin(x*.00076+hours*.39)+148.*std::sin(x*.00236-hours*.92);
-    double travel=advance*elapsed;
-    // The imposed inflow weakens inland. Keep the leading edge moving
-    // smoothly through the latter stages of long simulator flights.
-    double inland=w.frontKm*1000.+24000.*std::tanh(travel/24000.);
-    return coast(x)+inland+ripple;
-}
-inline double landFraction(const Weather& w,double x,double y,double elapsed){
-    if(w.pattern!=SeaBreeze)return 1.;
-    return .16+.84*fade((y-front(w,x,elapsed)+1540.)/1760.);
-}
-inline void convergence(Wind& wind,const Weather& w,double x,double y,double z,double agl,double elapsed){
-    double delta=y-front(w,x,elapsed),a=amount(w);
-    double lean=delta-.30*std::max(0.,agl-40.);
-    double rim=bell(lean/(365.+180.*a+.14*agl));
-    double vigour=(.56+.75*a)*std::clamp(.8+.052*std::cos(w.from)*w.speed,.47,1.43);
-    double marine=(1.-fade((delta+960.)/1540.))*std::exp(-sq(agl/685.));
-    double cross=(front(w,x+150.,elapsed)-front(w,x-150.,elapsed))/300.;
-    double strength=std::clamp(3.4+std::cos(w.from)*w.speed+2.1*a,1.,12.);
-    wind.y+=strength*marine;wind.x-=std::clamp(cross,-.5,.5)*strength*marine;
-    wind.z+=vigour*(2.54*rim-.42*bell((lean+1390.)/930.)-.23*bell((lean-1720.)/910.))*
-        fade(agl/100.)*fade((1680.-z)/550.)*(.86+.14*std::sin(.0013*x-.006*elapsed));
-}
+#include "SeaBreeze.hpp"
 
 // Inversion, low-level extinction, and a bank of shallow cloud. Fog
 // height is MSL so valley fog fills the hollows and leaves the tops clear.
 struct Layer {double bottom,top,falloff,extinction;};
-inline Layer layer(const Weather& w){
+inline Layer unscaledLayer(const Weather& w){
     double a=amount(w);
     switch(w.pattern){
         case HillFog:return {138.-59.*a,179.+99.*a,42.,.0015+.0057*a};
@@ -116,6 +44,9 @@ inline Layer layer(const Weather& w){
         default:return {};
     }
 }
+inline Layer layer(const Weather& w){
+    auto layer=unscaledLayer(w);layer.extinction*=w.coverage;return layer;
+}
 inline double fog(const Weather& w,double z){
     auto q=layer(w);
     return q.extinction<=0.?0.:fade((z-q.bottom)/q.falloff)*fade((q.top-z)/q.falloff);
@@ -124,6 +55,7 @@ inline double seasonLight(const Weather& w,double time){
     return .3+.7*fade((std::cos((w.epoch+time-3700.)*M_PI/43200.)+.14)/.68);
 }
 inline double sheetBase(const Weather& w){
+    if(double target=targetBase(w))return target;
     return w.pattern==HillFog?135.:w.pattern==Drizzle?480.:w.pattern==Overgrowth?1120.:645.;
 }
 inline Cloud cell(const Weather& w,int i,int j,double time,double grid,bool storm){
@@ -139,7 +71,7 @@ inline Cloud cell(const Weather& w,int i,int j,double time,double grid,bool stor
     c.y=float(grid*(j+.5+(draw(1)-.5)*off)+v*adv);
     c.id=id;c.seconds=float(315.+t+1230.*draw(2));c.age=.48f;
     if(storm){
-        bool heavy=w.pattern==Thunder;
+        double deep=w.severity;
         // Mature showers are local. Some neighbours are just gathering
         // or shedding their last water. Suppress regular rows of equally
         // deep towers without changing the advecting grid's identity.
@@ -147,15 +79,16 @@ inline Cloud cell(const Weather& w,int i,int j,double time,double grid,bool stor
         double band=.5+.5*std::cos(.89*i+.42*j+.0011*t+pick(id,16)*1.44);
         pulse*=.69+.31*band;
         double strength=(.43+.57*draw(3))*(.43+.76*a)*pulse;
-        double core=(heavy?2300.:1400.)*(.73+.49*draw(4))*(.63+.47*a);
+        double core=(1400.+900.*deep)*(.73+.49*draw(4))*(.63+.47*a);
         c.rx=core;c.ry=core*(.78+.47*draw(5));c.base=710+310*draw(6)-128*a;
-        c.depth=(heavy?3590.:1710.)*(.19+1.02*strength);c.water=std::min(1.,.42+.74*strength);
-        c.rise=1.6+3.2*strength;c.spread=heavy?.54f:.31f;
+        if(double target=targetBase(w))c.base=target+(draw(6)-.5)*std::min(310.,target*.6);
+        c.depth=(1710.+1880.*deep)*(.19+1.02*strength);c.water=std::min(1.,.42+.74*strength);
+        c.rise=1.6+3.2*strength;c.spread=w.pattern==Thunder?.54f:.31f;
         c.shearX=u*c.depth*.24;c.shearY=v*c.depth*.24;
         // CAP 746, 4.89. In these units 10 mm/h is 1.25. Allow
         // the shaft and the flight logger to distinguish a heavy core
         // from a shower after the windscreen is fully covered.
-        c.rain=std::min(heavy?4.:1.19,(heavy?3.62:1.13)*strength*(.38+.71*a)*fade((pulse-.135)/.34));
+        c.rain=std::min(1.19+2.81*deep,(1.13+2.49*deep)*strength*(.38+.71*a)*fade((pulse-.135)/.34));
         c.rainDx=-.023f*w.speed*u;c.rainDy=-.023f*w.speed*v;
     }else{
         bool deep=w.pattern==Overgrowth;
@@ -167,13 +100,15 @@ inline Cloud cell(const Weather& w,int i,int j,double time,double grid,bool stor
         if(w.pattern==Drizzle){
             // Several stratiform cells overlap. Sum the footprints,
             // keeping light rain within about half a millimetre an hour.
-            c.rain=.014f+.019f*a;c.rainDx=-.042f*w.speed*u;c.rainDy=-.042f*w.speed*v;
+            c.rain=(.014f+.019f*a)*fade((w.uplift-4.)/2.);c.rainDx=-.042f*w.speed*u;c.rainDy=-.042f*w.speed*v;
         }
     }
+    c.water*=w.coverage;
+    c.rain*=w.coverage;
     return c;
 }
 inline double grid(const Weather& w){
-    return w.pattern==Thunder?9650.:w.pattern==Showers?6040.:w.pattern==HillFog?2390.:4850.;
+    return convectiveRain(w.pattern)?9650.:w.pattern==HillFog?2390.:4850.;
 }
 template<class Func>inline void visit(const Weather& w,double x,double y,double time,double radius,Func emit){
     bool storm=convectiveRain(w.pattern);
@@ -190,7 +125,10 @@ template<class Func>inline void visit(const Weather& w,double x,double y,double 
 }
 inline Wind effects(const Weather& w,double x,double y,double z,double agl,double time){
     Wind out{};
-    if(w.pattern==SeaBreeze)convergence(out,w,x,y,z,agl,time);
+    if(w.pattern==SeaBreeze){
+        convergence(out,w,x,y,z,agl,time);
+        out.x*=w.coverage;out.y*=w.coverage;out.z*=w.coverage;
+    }
     else if(convectiveRain(w.pattern)||w.pattern==Drizzle){
         bool storm=convectiveRain(w.pattern);
         visit(w,x,y,time,0.,[&](const Cloud& c){
@@ -198,21 +136,24 @@ inline Wind effects(const Weather& w,double x,double y,double z,double agl,doubl
             if(!storm||z>c.base+c.depth)return;
             double dx=x-c.x,dy=y-c.y,rad=std::hypot(dx/c.rx,dy/c.ry);
             if(rad>1.9)return;
-            double force=(w.pattern==Thunder?1.38*std::sqrt(double(c.rain)):1.22*c.rain)*fade((c.base+c.depth-z)/c.depth);
+            double force=(w.severity*1.38*std::sqrt(double(c.rain))+(1.-w.severity)*1.22*c.rain)*fade((c.base+c.depth-z)/c.depth);
             double ring=bell((rad-.89)/.265);
             double spread=force*std::exp(-agl/410.)*bell((rad-.63)/.57);
             out.x+=3.8*spread*dx/c.rx;out.y+=3.8*spread*dy/c.ry;
             out.z+=force*fade(agl/73.)*(1.51*ring-2.54*bell(rad/.59));
         });
-        out.rain=std::clamp(out.rain,0.,w.pattern==Thunder?4.:w.pattern==Drizzle?.0625:1.24);
+        out.rain=std::clamp(out.rain,0.,w.pattern==Drizzle?.0625:1.24+2.76*w.severity);
     }
     return out;
 }
 // Share geometry between lighting, heat stores and the camera.
-inline void adjust(Cloud& c,const Weather& w,double t){
-    if(w.pattern==SeaBreeze)c.water*=landFraction(w,c.x,c.y,t);
+inline void adjust(Cloud& c,const Weather& w,double t,double ground=90.){
+    // The flight sampler chooses the same rain population at the exact
+    // observation time, including on a short rewind across onset.
+    if(!natural(w.pattern))c.rain=0.;
+    if(w.pattern==SeaBreeze)c.water*=landFraction(w,c.x,c.y,t,c.base-ground);
     if(w.pattern==Overgrowth){
-        double f=amount(w)*fade((c.seconds-12.)/156.);
+        double f=w.coverage*amount(w)*fade((c.seconds-12.)/156.);
         c.spread=std::min(1.f,c.spread+float(f*.5));
         c.rx*=1.+.44*f;c.ry*=1.+.34*f;
     }
@@ -263,7 +204,7 @@ inline void append(Field& out,const Weather& w,double x,double y,double t,double
                 // The dry layers sit below the sunlit crown and share
                 // the parent's advection, but never create a second rain
                 // return or change the wind sampled by the flight model.
-                float activity=float(fade((c.depth-1210.)/1530.));
+                float activity=float(fade((c.depth-1210.)/1530.)*fade((w.severity-.5)/.18));
                 if(activity>.01f){
                     Cloud skirt=c;
                     skirt.id^=0x24357c9u;skirt.kind=1;skirt.rain=0;
@@ -279,7 +220,7 @@ inline void append(Field& out,const Weather& w,double x,double y,double t,double
                     out.push_back(skirt);
                     // Ragged condensate beneath the inflow edge. Its
                     // outline is tied to the storm, never to the view.
-                    float baseLayer=float(fade((c.rain-.55)/1.27));
+                    float baseLayer=activity*float(fade((c.rain-.55)/1.27));
                     if(baseLayer>.01f){
                         Cloud scud=c;
                         scud.id^=0x90ee913u;scud.rain=0.f;
@@ -301,27 +242,11 @@ inline void append(Field& out,const Weather& w,double x,double y,double t,double
                 anvil.kind=1;anvil.id^=0x57263u;anvil.base+=.85f*c.depth;
                 anvil.x+=c.shearX*1.75f;anvil.y+=c.shearY*1.75f;
                 anvil.rx*=1.85f;anvil.ry*=1.59f;anvil.depth*=.18f;anvil.rain=0;
-                anvil.water*=.79f;out.push_back(anvil);
+                anvil.water*=.79f*fade((w.severity-.5)/.18)*fade((c.depth-2110.)/310.);out.push_back(anvil);
             }
         });
     }else if(w.pattern==SeaBreeze){
-        // Keep the lifted condensation row attached to the advancing line
-        // while the individual plumes form, spread and decay along it.
-        double pitch=1420.,drift=-.61*std::sin(w.from)*w.speed*(w.epoch+t);
-        for(int k=int(std::floor((x-radius-2500.-drift)/pitch));k<=int(std::floor((x+radius+2500.-drift)/pitch));k++){
-            auto id=key(k,0,w.seed+0x553b1u);
-            double u=pick(id,1),a=amount(w);
-            double cycle=.5+.5*std::sin((t+w.epoch)*.0038+pick(id,5)*6.283185);
-            Cloud c{};
-            c.x=drift+pitch*(k+.4*u);c.y=front(w,c.x,t)+325.+244.*(pick(id,2)-.5);
-            if(std::hypot(c.x-x,c.y-y)>radius+1830)continue;
-            c.base=840.+215.*pick(id,3);c.depth=310.+(320.+310.*a)*cycle;
-            c.rx=850.+380.*a;c.ry=520.+340.*cycle;
-            c.shearX=-std::sin(w.from)*w.speed*32.;c.shearY=127.+std::cos(w.from)*w.speed*16.;
-            c.water=clip((.35+.60*a)*(.35+.65*cycle))*seasonLight(w,t);
-            c.id=id;c.age=.43;c.seconds=t+w.epoch+u*660.;c.rise=1.65f;c.spread=.28f;
-            out.push_back(c);
-        }
+        marine::clouds(out,w,x,y,t,radius);
     }
 }
 }

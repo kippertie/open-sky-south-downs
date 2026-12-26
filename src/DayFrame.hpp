@@ -131,12 +131,12 @@ struct DayFrame {
         if(!active||w<=0||h<=0)return;
         const auto& v=scene.cam;
         gather(scene);
-        light(v,scene.quality.settings().shadow);
+        light(v,edge);
         if(scene.hideWater)cells.clear(); // Diagnostic visibility never changes source shading.
         else convectiveSigns(scene.land,scene.atmosphere,scene.airTime,v.eye.x,v.eye.y,cells);
-        sizeVolume(v,w,h,quality,defer);
+        sizeVolume(v,w,h,quality,defer,scene.clearHaze);
     }
-    void sizeVolume(const ViewCam& v,int w,int h,int quality,bool defer) {
+    void sizeVolume(const ViewCam& v,int w,int h,int quality,bool defer,bool clearHaze=false) {
         static const int overrideWidth=[](){
             const char* s=std::getenv("DOWNS_CLOUD_WIDTH");
             return s?std::clamp(std::atoi(s),160,2048):0;
@@ -146,7 +146,7 @@ struct DayFrame {
         colour.w=std::max(2,int(std::round(w*scale)));
         colour.h=std::max(2,int(std::round(h*scale)));
         if(cells.empty()){colour.w=colour.h=2;}
-        if(!defer)renderVolume(v,aspect,cells,colour,range);
+        if(!defer)renderVolume(v,aspect,cells,colour,range,clearHaze);
     }
 };
 inline DayFrame& frame(const Scene& scene,int w,int h,int quality=320,bool defer=false) {

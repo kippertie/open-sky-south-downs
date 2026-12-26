@@ -732,7 +732,7 @@ struct Draw {
                             auto k=skylight::outdoor(sunAt(p),wx.sun.z);
                             lit=lit*P{k.r,k.g,k.b};
                             float glare=dot(ray,P{wx.sun.x,wx.sun.y,wx.sun.z})/len;
-                            float mist=skylight::visibility(d,cam.eye.z,p.z,glare);
+                            float mist=s.clearHaze?1.f:skylight::visibility(d,cam.eye.z,p.z,glare);
                             float direct=1.f;
                             if(d>260.f&&d<8400.f)
                                 direct=sunAt(cam.eye+ray*(.54f*z));
@@ -749,7 +749,7 @@ struct Draw {
                                 float t=sat((cloud-.28f)*2.5f); t*=t*(3-2*t);
                                 lit=lit*P{.79f+.27f*t,.816f+.239f*t,.88f+.156f*t};
                             }
-                            float mist=std::exp(-d*(.000178f+d*1.50e-8f));
+                            float mist=s.clearHaze?1.f:std::exp(-d*(.000178f+d*1.50e-8f));
                             colour=horizon+(lit-horizon)*mist;
                         }
                     }else{

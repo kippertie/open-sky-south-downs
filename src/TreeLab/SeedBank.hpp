@@ -59,15 +59,21 @@ inline size_t textureBytes(int first,int end){
 // One 16 x 16 bitset per base mip. Each bit represents one of the
 // measured headings. A zero must rule out BOTH trilinear levels.
 // Derive support from decoded alpha, independent of relief or lighting.
-constexpr int coverageWords=16*16*(lastMip+1);
+// Follow the bitsets with four byte-sized insets per mip and direction.
+// They bound the filtered silhouette at both trilinear levels. Matching
+// layout in TreeLab.metal, held in the existing coverage allocation.
+constexpr int gridWords=16*16*(lastMip+1);
+constexpr int coverageWords=gridWords+directions*(lastMip+1);
 inline void buildCoverage(const std::vector<uint8_t>& data,uint32_t* out,bool full){
     static_assert(directions==21 && headingCount==10 && crownSize==256 && pageMip==2 && lastMip==6);
-    std::fill_n(out,coverageWords,0u);
+    std::fill_n(out,gridWords,0u);
+    auto* bounds=out+gridWords;
+    std::fill_n(bounds,coverageWords-gridWords,~0u);
     size_t tail=0,top=textureBytes(pageMip,lastMip+1);
     for(int level=full?0:pageMip;level<=lastMip;level++){
         const int w=crownSize>>level;
         auto& offset=level<pageMip?top:tail;
-        uint32_t grid[256]={};
+        uint32_t grid[256]={},rows[256]={},cols[256]={};
         // The support of texel x in texel coordinates is [x-.5,x+1.5].
         // Pad by another 1/16 texel for filtering precision. Include the
         // edge bins when a coarser level clamps its finer neighbour inward.
@@ -79,12 +85,34 @@ inline void buildCoverage(const std::vector<uint8_t>& data,uint32_t* out,bool fu
                 if(data[offset+4*((a*w+y)*w+x)+3])hits|=1u<<a;
             }
             if(!hits)continue;
+            rows[y]|=hits;cols[x]|=hits;
             for(int j=lo(y);j<=hi(y);j++)for(int i=lo(x);i<=hi(x);i++)
                 grid[j*16+i]|=hits;
         }
         for(int n=0;n<256;n++){
             out[level*256+n]|=grid[n];
             if(level)out[(level-1)*256+n]|=grid[n];
+        }
+        // The first two texels can receive a clamped lookup on either
+        // edge. Otherwise leave a bilinear half-texel and a 1/16 guard,
+        // rounding down in units of 1/256th of the source width.
+        auto inset=[w](int i){return i<=1?0u:uint32_t((16*i-9)*16/w);};
+        for(int a=0;a<directions;++a){
+            uint32_t bit=1u<<a;
+            int x=0,y=0,r=0,b=0;
+            while(x<w&&!(cols[x]&bit))++x;
+            if(x==w)continue;
+            while(!(cols[w-1-r]&bit))++r;
+            while(!(rows[y]&bit))++y;
+            while(!(rows[w-1-b]&bit))++b;
+            auto merge=[&](uint32_t& packed){
+                auto byte=[&](int i,int shift){
+                    return std::min(inset(i),(packed>>shift)&255u)<<shift;
+                };
+                packed=byte(x,0)|byte(y,8)|byte(r,16)|byte(b,24);
+            };
+            merge(bounds[level*directions+a]);
+            if(level)merge(bounds[(level-1)*directions+a]);
         }
         offset+=5*w*w*directions;
     }

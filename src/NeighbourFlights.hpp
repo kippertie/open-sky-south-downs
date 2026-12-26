@@ -309,7 +309,7 @@ struct Glider {
         if(localClub>=0)goal=localLeg(r,w,c);
         else if(w.pattern==fronts::SeaBreeze&&pick(roll(),62)<.63&&std::abs(c.y)<16300.){
             goal.x=std::clamp(c.x+std::copysign(distinct(roll(),63,6700.,16000.),along.x),-39700.,62700.);
-            goal.y=fronts::front(w,goal.x,time)+220.;
+            goal.y=fronts::axisY(fronts::at(w,time),goal.x,a.p.z,a.p.z-90.,time);
         }
         double v=std::clamp(.61*field.speed+.39*37.5,33.5,42.);
         transit=std::clamp(v+distinct(air.id,5,-.8,2.85),30.,43.);
@@ -651,10 +651,12 @@ struct Traffic {
         return true;
     }
     static auto key(const Weather& w){
-        return std::make_tuple(w.seed,w.ordinal,w.epoch,w.day,w.pattern,w.development,w.frontKm,
-                                w.temperatureBias,w.mixingDepth,w.heating,w.moisture,w.thermal,w.speed,w.from,w.fieldSources,w.turbulence,w.holdSun);
+        return std::make_tuple(w.seed,w.ordinal,w.epoch,w.day,w.forcingKey(),w.frontKm,
+                                w.temperatureBias,w.shearMS,w.sunAnchor,w.cloudBaseMSL,w.mixingDepth,w.heating,w.moisture,w.thermal,w.speed,w.from,w.fieldSources,w.turbulence,w.holdSun);
     }
-    void restart(const Land& land,const Weather& w,double t,int density){
+    void restart(const Land& land,Weather w,double t,int density){
+        auto now=fronts::at(w,t);
+        w.pattern=now.pattern;w.development=now.development;
         settings=w;level=density;began=through=t;
         fleet.clear();models.clear();school.clear();ga=0;
         transits.clear();transitTime=t;

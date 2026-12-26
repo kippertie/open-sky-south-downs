@@ -42,15 +42,29 @@ struct Quality {
 
 // Wall-clock telemetry only. A late tick includes waiting for presentation
 // and anything else on the event loop, unlike CPU preparation or GPU work.
+// A presentation is reported asynchronously, potentially several frames later.
+// All accesses are serialised on the app thread. A new flight gets a new mailbox.
+struct Delivery {
+    double previous=0.,period[16]={};
+    unsigned count=0,queued=0;
+    void presented(double t){
+        if(queued)--queued;
+        if(t<=0)return; // A skipped frame extends the next real display gap.
+        double gap=t-previous;
+        if(previous>0 && gap>0 && gap<.5 && count<16)period[count++]=gap;
+        previous=t;
+    }
+};
 struct Timing {
     double prep=0,gpu=0,elapsed=0,sum=0;
     int count=0,misses=0,late=0,frames=0;
-    void add(double dt,double cpuMS,double gpuMS){
+    double actualRate=0;
+    void add(double dt,double cpuMS,double gpuMS,double budget=.020){
         if(dt<=0||dt>=.5){*this={};return;}
         elapsed+=dt;sum+=cpuMS;++count;
-        if(dt>.020)++misses;
+        if(dt>budget)++misses;
         if(elapsed<1.)return;
-        prep=sum/count;gpu=gpuMS;late=misses;frames=count;
+        prep=sum/count;gpu=gpuMS;late=misses;frames=count;actualRate=count/elapsed;
         elapsed=sum=0;count=misses=0;
     }
 };
@@ -67,6 +81,32 @@ public:
         suspend();
     }
     void suspend(){clear();spare=0;settle=.2;}
+    // Actual display cadence governs Metal. GPU spans overlap and drawable
+    // waits include intentional scheduling, so only missed slots reduce range.
+    void delivered(double dt,double gpuMS){
+        if(!(dt>0 && dt<.5)){suspend();return;}
+        const float wanted=current.automatic?1.f-.092f*current.level:1.f;
+        const float rate=current.range>wanted?.17f:.075f;
+        current.range+=std::clamp(wanted-current.range,-rate*float(dt),rate*float(dt));
+        if(!current.automatic)return;
+        if(settle>0){settle-=dt;return;}
+        const double period=1./current.target;
+        elapsed+=dt;
+        ++frames;
+        late+=dt>period+.0005;
+        work+=std::min(gpuMS,100.);
+        if(elapsed<.5)return;
+        int next=current.level;
+        if(late>=2 || (late && elapsed>period*(frames+2))){
+            next=std::min(lastLevel,next+(late*4>=frames?2:1));
+            spare=0;
+        }else if(!late && work/frames<period*850.){
+            spare+=elapsed;
+            if(spare>=4&&next>0)--next;
+        }else spare=0;
+        clear();
+        if(next!=current.level){current.level=next;suspend();}
+    }
     // Measure real presentation cadence, never the time-scaled flight
     // clock. CPU and GPU overlap, so use the busier of the two.
     void sample(double dt,double cpuMS,double gpuMS){

@@ -7,7 +7,8 @@
 namespace soaring {
 inline void convectiveSigns(const Land& l,const Weather& w,double seconds,
                             double x,double y,Field& view){
-    if(!w.day||w.day==Single||!w.ordinal||fronts::dense(w.pattern))return;
+    auto now=fronts::at(w,seconds);
+    if(!w.day||w.day==Single||!w.ordinal||fronts::dense(now.pattern))return;
     using namespace convection;
     const double t=seconds+w.epoch;
     double sun=ease((sunlight(w.ordinal,t).z-.052)/.29);
@@ -81,7 +82,7 @@ inline void convectiveSigns(const Land& l,const Weather& w,double seconds,
         double d2=sq(X-x)+sq(Y-y);
         if(d2>=sq(9100.))continue;
         double contrast=ease((9100.-std::sqrt(d2))/3650.)*sun*
-                        fronts::landFraction(w,X,Y,seconds);
+                        fronts::landFraction(now,X,Y,seconds,anchor-a.h);
         c.water=float(optical*contrast);
         if(c.water<.004f)continue;
         c.id=a.id;c.x=float(X);c.y=float(Y);

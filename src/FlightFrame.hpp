@@ -86,7 +86,7 @@ struct FlightFrame {
 #endif
         });
         scene.life.update(scene.moving,scene.land,s.air,s.f,dt,&scene);
-        bool lit=internal && metal && scene.atmosphere.datedSky();
+        bool lit=metal && scene.atmosphere.datedSky();
         if(lit){
             sky.active=true;
 #ifdef DOWNS_FRAME_METRICS
@@ -96,7 +96,7 @@ struct FlightFrame {
 #ifdef DOWNS_FRAME_METRICS
             if(measure)measure->weather=flighttest::msSince(weatherStart);
 #endif
-            int edge=scene.quality.settings().shadow;
+            int edge=soaring::DayFrame::edge;
             dispatch_group_async(jobs,queue,^{
 #ifdef DOWNS_FRAME_METRICS
                 double started=flighttest::now();
@@ -147,6 +147,12 @@ struct FlightFrame {
         if(measure){measure->join=flighttest::msSince(begin);measure->cockpit=std::max({times[0],times[1],times[2]});}
         begin=flighttest::now();
 #endif
+        // Keep the external view's optical wisps out of the lighting job.
+        // Only the owner may touch the thread-local weather history.
+        if(lit&&!internal){
+            if(scene.hideWater)sky.cells.clear();
+            else soaring::convectiveSigns(scene.land,scene.atmosphere,scene.airTime,cam.eye.x,cam.eye.y,sky.cells);
+        }
         // Same triangle order as Scene::prepare, including the glazing last.
         if(!metal||!direct){
             auto& dst=scene.moving;

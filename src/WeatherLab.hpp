@@ -1,11 +1,16 @@
 #pragma once
 #include "Session.hpp"
 #include "Convection.hpp"
+#include "DayForecast.hpp"
+#include "WeatherLayout.hpp"
 
 // Inspection only. Weather, aircraft and observer all sample the same
 // world. Drawing an overlay must never trigger or suppress a release.
 namespace weatherlab {
 using namespace soaring;
+inline double panelScale(double width,double height){
+    return std::min({width/1180.,height/700.,1.0});
+}
 struct Mark {
     double x=0,y=0,z=0,w=0,r=0,arrival=0;
 };
@@ -27,17 +32,29 @@ struct Grid {
     std::array<float,size*size> data{};
     float at(int x,int y)const{return data[y*size+x];}
 };
-// Vertical section through the current probe. The abscissa increases
-// downwind. Sample spacing is exactly 50 m in both directions.
+// Vertical section through the current probe at 50 m spacing. A breeze
+// section follows the local front normal from sea to land. All other
+// sections use the prevailing downwind direction.
 struct Section {
     static constexpr int nx=81,nz=45;
-    struct Cell {double total=0,thermal=0,water=0;};
+    bool marine=false;
+    double dx=0.,dy=0.;
+    struct Cell {double total=0,thermal=0,water=0,along=0;};
     std::array<Cell,nx*nz> cells{};
     std::array<double,nx> ground{},east{},north{};
     const Cell& at(int i,int j)const{return cells[nx*j+i];}
     void build(const Weather& air,const Land& land,double t,double x,double y){
-        double dx=-sin(air.from),dy=-cos(air.from);
+        const Weather now=fronts::at(air,t);
+        marine=now.pattern==fronts::SeaBreeze;
+        dx=-sin(air.from);dy=-cos(air.from);
+        if(marine){
+            auto& head=fronts::marine::section(now,x,t);
+            dx=head.nx;dy=head.ny;
+        }
+        double absolute=t+air.epoch;
+        auto* state=air.day?&convection::world(air,land,absolute):nullptr;
         Weather background=air;background.day=0;background.thermal=0;
+        std::array<double,nx*nz> fraction{};
         cells.fill({});
         for(int i=0;i<nx;++i){
             east[i]=x+(i-40)*50.*dx;north[i]=y+(i-40)*50.*dy;
@@ -45,17 +62,30 @@ struct Section {
             for(int j=0;j<nz;++j){
                 if(j*50.<=ground[i])continue;
                 auto& cell=cells[j*nx+i];
-                cell.total=background.sample(land,east[i],north[i],j*50.,t).z;
-                if(!air.day&&air.thermal>0.){
-                    cell.thermal=air.sample(land,east[i],north[i],j*50.,t).z-cell.total;
+                double z=j*50.,agl=z-ground[i];
+                fraction[j*nx+i]=fronts::landFraction(now,east[i],north[i],t,agl);
+                auto wind=background.sample(land,east[i],north[i],z,t);
+                cell.total=wind.z;
+                cell.along=dx*wind.x+dy*wind.y;
+                if(state){
+                    double sh=convection::Profile::shear(z)*convection::ease(agl/175.);
+                    cell.along+=sh*(state->env.shiftX*dx+state->env.shiftY*dy);
+                }
+                if(air.day&&!fronts::natural(now.pattern)){
+                    auto e=fronts::effects(now,east[i],north[i],z,agl,t);
+                    cell.total+=e.z;cell.along+=dx*e.x+dy*e.y;
+                }else if(!air.day&&air.thermal>0.){
+                    auto all=air.sample(land,east[i],north[i],z,t);
+                    cell.along=dx*all.x+dy*all.y;
+                    cell.thermal=all.z-cell.total;
                     cell.total+=cell.thermal;
                 }
             }
         }
-        if(!air.day)return;
-        auto& world=convection::world(air,land,t);
+        if(!state)return;
+        auto& world=*state;
         for(auto& a:world.active){
-            double age=t-a.start;
+            double age=absolute-a.start;
             if(age<0||age>=a.crestAt+a.feed+39.)continue;
             for(int j=1;j<nz;++j){
                 double z=50*j;
@@ -71,8 +101,10 @@ struct Section {
                 int right=std::min(nx-1,40+int(std::ceil((s+r)/50.)));
                 for(int i=left;i<=right;++i){
                     if(z<=ground[i])continue;
-                    Wind v{};a.contribute(world.env,east[i],north[i],z,z-ground[i],t,v);
-                    auto& c=cells[j*nx+i];c.total+=v.z;c.thermal+=v.z;
+                    Wind v{};a.contribute(world.env,east[i],north[i],z,z-ground[i],absolute,v);
+                    auto& c=cells[j*nx+i];
+                    double lift=v.z*fraction[j*nx+i];
+                    c.total+=lift;c.thermal+=lift;c.along+=dx*v.x+dy*v.y;
                 }
             }
         }
@@ -97,19 +129,51 @@ enum Command {
     dayStep,monthStep,preset,seed,wind,angle,gain,humidity,probeHeight,
     togglePlumes,toggleShade,toggleClouds,toggleSlice,toggleChart,
     toggleTop,homeView,toggleFollow,toggleHelp,nextCore,hide,closeHelp,
-    toggleSection,block,coreTag=1000
+    toggleSection,block,showSky,showLift,showSlice,showLayers,centreDay,collapseDay,chartInfo,showSetup,findFront,coreTag=1000
 };
 struct Observer {
     // The lab is an instrument with its own camera, controls and clock.
     // The parked Session owns the flight and any recording throughout.
     Weather air{};
+    DayForecast chart{};
+    int available=0;
+    double areaX=0,areaY=0;
+    bool pending=false,setupVisible=true,holdSun=false,compact=false,metrics=false;
+    // The preview uses solar seconds from noon, independent of elapsed
+    // flight time. Preserve the absolute phase of a moving sea front.
+    Weather atFlightTime(double elapsed=0.)const{
+        auto w=air;
+        w.epoch=seconds()-elapsed;
+        w.sunAnchor=elapsed;
+        w.holdSun=holdSun;
+        auto now=fronts::at(w,elapsed);
+        w.pattern=now.pattern;w.development=now.development;
+        w.coverage=now.coverage;w.severity=now.severity;
+        return w;
+    }
+    void setAir(Weather w,double now){
+        w.epoch=0;w.sunAnchor=0;
+        holdSun=w.holdSun;w.holdSun=false;
+        air=w;setTime(now);release();paused=true;
+    }
     double utc=12*3600,alt=650,x=11800,y=4460;
     double heading=-.42,elevation=.255,distance=4350,fov=74;
     double oldEl=.255,oldYaw=-.42,oldRange=4350;
     static constexpr int rates[]={1,5,15,30,60,120,300,600};
     int speed=3,slice=0;  // 0 off, 1 convection, 2 vertical air including ridge and gusts
     bool active=false,paused=false,plan=false,clean=false,help=false;
-    bool plumes=true,fields=false,heat=false,clouds=true,profile=true,fast=false;
+    bool plumes=false,fields=false,heat=false,clouds=true,profile=false,fast=false;
+    PanelSettings panels{};
+    WeatherLayout layout(double w,double h)const{
+        return {w,h,panels,setupVisible,compact,profile&&!pending,sectionOn&&!pending};
+    }
+    bool folded(int id)const{return id==SetupPane?!setupVisible:panels.prefs[id].folded;}
+    void fold(int id,bool value){
+        if(id==SetupPane)setupVisible=!value;
+        else panels.prefs[id].folded=value;
+        if(!value)panels.raise(id);
+    }
+    bool clearHaze=false; // Preview optics only. Never included in applied or trial weather.
     bool following=false,releaseFollow=false;
     uint32_t target=0;
     bool held[128]{};
@@ -137,6 +201,22 @@ struct Observer {
     void home(){
         release();plan=false;heading=-.42;elevation=.255;distance=4350;fov=74;
         x=11800;y=4460;alt=650;invalidate();
+    }
+    // One-shot positioning leaves the probe in place during playback so
+    // the front can sweep past it. Solve the AGL-dependent lean over terrain.
+    bool locateFront(const Land& land){
+        auto now=fronts::at(air,seconds());
+        if(now.pattern!=fronts::SeaBreeze)return false;
+        extentFor(land);
+        double Y=fronts::front(now,x,seconds());
+        for(int i=0;i<8;++i){
+            double next=fronts::axisY(now,x,alt,alt-land.flowHeight(x,Y),seconds());
+            if(std::abs(Y-next)<.01){Y=next;break;}
+            Y=next;
+        }
+        if(!inRange(x,Y))return false;
+        release();paused=true;y=Y;change(showSlice);
+        return true;
     }
     void topView(){
         if(plan){heading=oldYaw;elevation=oldEl;distance=oldRange;}
@@ -188,6 +268,17 @@ struct Observer {
     void change(int item,int by=1){
         bool isolated=air.day==Single;
         switch(item){
+        case showSky:plumes=fields=heat=profile=sectionOn=false;slice=0;clouds=true;release();break;
+        case showLift:fold(ProfilePane,false);plumes=true;heat=fields=sectionOn=false;profile=true;slice=0;break;
+        case showSlice:fold(SectionPane,false);plumes=heat=fields=profile=false;slice=0;sectionOn=true;break;
+        case toggleHaze:clearHaze=!clearHaze;return;
+        case resetPanels:panels={};setupVisible=true;compact=false;return;
+        case minimisePanels:case restorePanels:
+            for(int i=0;i<paneCount;i++)fold(i,item==minimisePanels);
+            return;
+        case collapseDay:fold(DayPane,false);compact=!compact;return;
+        case chartInfo:metrics=true;help=true;clearKeys();break;
+        case showSetup:setupVisible=!setupVisible;break;
         case play:paused=!paused;break;
         case speedStep:speed=std::clamp(speed+by,0,7);break;
         case backMinute:setTime(utc-(isolated?10.:60.)*by);break;
@@ -199,36 +290,27 @@ struct Observer {
             break;
         case toggleShade:heat=!heat;break;
         case toggleClouds:clouds=!clouds;break;
-        case toggleChart:profile=!profile;break;
-        case toggleSection:sectionOn=!sectionOn;break;
+        case toggleChart:profile=!profile;if(profile)fold(ProfilePane,false);break;
+        case toggleSection:sectionOn=!sectionOn;if(sectionOn)fold(SectionPane,false);break;
         case toggleSlice:slice=(slice+3+by)%3;break;
         case toggleTop:topView();break;
         case homeView:home();break;
         case toggleFollow:if(following)release();else nearest();break;
         case nextCore:nearest();break;
-        case toggleHelp:help=!help;clearKeys();break;
-        case closeHelp:help=false;break;
+        case toggleHelp:metrics=false;help=!help;clearKeys();break;
+        case closeHelp:metrics=help=false;break;
         case hide:clean=!clean;help=false;break;
-        case preset:
-            air.pattern=fronts::Ordinary;air.mixingDepth=1.;
-            air.day=air.day?1+(air.day+by+3)%4:(by>0?Fair:Shear);
-            air.thermal=0.;
-            air.speed=air.day==Shear?8.5:5.;
-            air.from=.42;air.moisture=0.;air.heating=1.;
-            if(air.day==Single){utc=43245.;air.seed=17;home();x=11350;y=4400;distance=2950;}
-            else if(isolated)utc=43200.;
-            release();break;
         case seed:if(!isolated){air.seed=1+(int(air.seed)-1+99+by)%99;release();}break;
         case dayStep:air.ordinal=ordinalDay(air.ordinal+by);release();break;
         case monthStep:air.ordinal=addMonth(air.ordinal,by);release();break;
         case gain:if(!isolated){air.heating=std::clamp(air.heating+by*.10,.3,1.6);release();}break;
-        case humidity:if(!isolated){air.moisture=std::clamp(air.moisture+by*.00025,-.0025,.0015);release();}break;
+        case humidity:if(!isolated){air.moisture=std::clamp(air.moisture+by*.0001,-.004,.0025);release();}break;
         case wind:if(!isolated){air.speed=std::clamp(british::mps(std::round(british::knots(air.speed))+by),0.,british::mps(31.));release();}break;
         case angle:if(!isolated){air.from=std::fmod(air.from+2*M_PI+by*M_PI/12.,2*M_PI);release();}break;
         }
         invalidate();
     }
-    void seek(double f){setTime(air.day==Single?42900.+1110.*f:86399.*f);}
+    void seek(double f){setTime(air.day==Single?42900.+1110.*f:86400.*f);}
     void tick(double dt){
         dt=std::clamp(dt,0.,.5);
         if(dt>0){
@@ -281,10 +363,13 @@ struct Observer {
         y=c.eye.y+length*ray(c.front.y,c.right.y,c.up.y);
         release();limit();invalidate();
     }
-    static Mark section(const convection::Pulse& a,const convection::World& world,double z,double t,const Land& land){
+    static Mark section(const convection::Pulse& a,const convection::World& world,double z,double t,
+                        const Land& land,const Weather& now){
         auto c=a.axis(world.env,z,t);
-        Wind v;
-        a.contribute(world.env,c.x,c.y,z,z-land.flowHeight(c.x,c.y),t,v);
+        Wind v{};
+        double agl=z-land.flowHeight(c.x,c.y);
+        a.contribute(world.env,c.x,c.y,z,agl,t,v);
+        if(v.z!=0.)v.z*=fronts::landFraction(now,c.x,c.y,t,agl);
         return {c.x,c.y,z,v.z,c.radius,a.at(z).time};
     }
     void inspect(const Land& land){
@@ -306,6 +391,7 @@ struct Observer {
             return;
         }
         auto& world=convection::world(air,land,t);
+        const Weather now=fronts::at(air,t);
         std::vector<float> bases;
         baseLevel=0;mixedCap=world.env.cap;
         for(auto& a:world.active){
@@ -313,11 +399,9 @@ struct Observer {
             if(age<0||t>a.end()+39)continue;
             bool tracked=following&&target==a.id;
             if(a.local&&!tracked&&(!plumes||!fields||clean))continue;
-            Cloud c{};
-            bool wet=a.body(world.env,t,c);
             // Cull only on horizontal position. Unsaturated pulses must
             // still be visible in the lab, even before a first wisp.
-            auto mark=section(a,world,alt,t,land);
+            auto mark=section(a,world,alt,t,land,now);
             if(!tracked&&(std::abs(mark.x-x)>13000.||std::abs(mark.y-y)>13000.))continue;
             Column p;
             p.range=std::hypot(mark.x-x,mark.y-y);
@@ -330,6 +414,13 @@ struct Observer {
                 world.local(mark.x,mark.y,alt,alt-land.flowHeight(mark.x,mark.y),t,v);
                 mark.w=v.z;
             }
+            Cloud c{};
+            bool wet=a.body(world.env,t,c);
+            if(wet){
+                fronts::adjust(c,now,t,a.h);
+                // Same water and depth cut-offs as volume::Projected.
+                wet=c.water>=.004f&&c.depth>=2.f;
+            }
             p.id=a.id;p.age=age;p.wet=wet;p.local=a.local;p.slice=mark;p.anchor=mark;
             if(wet){
                 p.base=c.base;p.top=c.base+c.depth;p.water=c.water;
@@ -338,13 +429,18 @@ struct Observer {
                     if(c.water>.05f&&age<=a.wetAt+a.feed)bases.push_back(c.base);
                 }
             }
-            p.stage=a.local?(age>mark.arrival+a.feed?"Fading":"Field"):wet?(age>a.wetAt+a.feed?"Fading":age<a.crestAt?"Growing":"Mature"):
-                    (age>a.crestAt+a.feed?"Spent":a.lcl&&age<a.wetAt?"Rising":"Blue");
+            // Supply can stop at the selected height while the head still
+            // feeds a growing cloud. The point probe may see a neighbour.
+            bool detached=age>mark.arrival+a.feed;
+            if(a.local)p.stage=detached?"Fading":"Field";
+            else if(wet)p.stage=age>a.wetAt+a.feed?"Fading":
+                detached&&alt>a.h&&alt<a.lcl?"Detached":age<a.crestAt?"Growing":"Mature";
+            else p.stage=age>a.crestAt+a.feed?"Spent":a.lcl&&age<=a.wetAt?"Rising":"Blue";
             // Keep individual short trails close to the probe. Distant
             // local releases remain visible as rings on the sampled plane.
             if(p.range<(a.local?1800.:10500.)||tracked){
                 for(int i=1;i<a.n;i+=2){
-                    Mark m=section(a,world,a.h+convection::slab*i,t,land);
+                    Mark m=section(a,world,a.h+convection::slab*i,t,land,now);
                     if(m.w>.025){
                         p.path.push_back(m);
                         if(m.w>p.anchor.w)p.anchor=m;
@@ -396,12 +492,14 @@ struct Observer {
             probe=air.sample(land,x,y,alt,t);
         }else probe={};
         transmission=sun.z>0?1.:0.;
-        for(auto& a:world.active){Cloud c;if(a.body(world.env,t,c))transmission*=transmittance(c,x,y,ground,sun);}
         if(sun.z>0){
-            Field high;
+            // Include the adjusted lower clouds and any frontal cloud,
+            // as well as both upper layers, along the ground-to-sun ray.
+            Field sky;
             double dx=sun.sx(),dy=sun.sy();
-            upperClouds(air,t,x+(4800.-ground)*dx,y+(4800.-ground)*dy,2300.*std::hypot(dx,dy),high);
-            for(auto& c:high)transmission*=transmittance(c,x,y,ground,sun);
+            double half=(8000.-ground)*.5;
+            soaring::clouds(land,air,t,x+half*dx,y+half*dy,half*std::hypot(dx,dy),sky);
+            for(auto& c:sky)transmission*=transmittance(c,x,y,ground,sun);
         }
         finishProbe(land,&world,t);
     }
@@ -426,7 +524,8 @@ struct Observer {
         // cut-off as Pulse::contribute. A full nearest-neighbour scan at
         // every grid point would dominate the time cost in plan view.
         constexpr int N=Grid::size;
-        std::array<double,N*N> h{};
+        std::array<double,N*N> h{},fraction{};
+        const Weather now=fronts::at(air,t);
         Weather ambient=air;ambient.day=0;ambient.thermal=0;
         field.data.fill(0);
         for(int j=0;j<N;++j)for(int i=0;i<N;++i){
@@ -437,7 +536,13 @@ struct Observer {
             if(!state&&air.thermal>0.){
                 double total=air.sample(land,X,Y,alt,t).z;
                 field.data[j*N+i]=float(slice==2?total:total-ambient.sample(land,X,Y,alt,t).z);
-            }else if(slice==2)field.data[j*N+i]=float(ambient.sample(land,X,Y,alt,t).z);
+            }else if(slice==2){
+                double total=ambient.sample(land,X,Y,alt,t).z;
+                if(state&&!fronts::natural(now.pattern))
+                    total+=fronts::effects(now,X,Y,alt,h[j*N+i],t).z;
+                field.data[j*N+i]=float(total);
+            }
+            fraction[j*N+i]=fronts::landFraction(now,X,Y,t,h[j*N+i]);
         }
         if(!state)return;
         auto& world=*state;
@@ -456,25 +561,28 @@ struct Observer {
                 Wind v{};
                 a.contribute(world.env,field.west+i*field.step,field.south+j*field.step,
                              alt,h[j*N+i],t,v);
-                field.data[j*N+i]+=float(v.z);
+                field.data[j*N+i]+=float(v.z*fraction[j*N+i]);
             }
         }
     }
     bool exportSection(const Land& land,const std::string& path){
         cut.build(air,land,seconds(),x,y);
+        auto now=fronts::at(air,seconds());
         std::ofstream f(path);
         if(!f)return false;
-        f<<"ordinal,utc_s,preset,seed,from_deg,wind_mps,heating,humidity_offset_kgkg,along_wind_m,east_m,north_m,msl_m,terrain_m,thermal_mps,vertical_air_mps,water_proxy,probe_msl_m,msl_ft,terrain_ft,thermal_kt,air_kt,pressure_hpa,wind_kt,probe_ft\n";
+        f<<"ordinal,utc_s,day_mode,seed,from_deg,wind_mps,heating,humidity_offset_kgkg,"
+         <<(cut.marine?"toward_inland_m":"along_wind_m")
+         <<",east_m,north_m,msl_m,terrain_m,thermal_mps,vertical_air_mps,water_proxy,probe_msl_m,msl_ft,terrain_ft,thermal_kt,air_kt,pressure_hpa,wind_kt,probe_ft,section_east_unit,section_north_unit,section_horizontal_mps\n";
         f<<std::setprecision(14);
         for(int j=0;j<Section::nz;++j)for(int i=0;i<Section::nx;++i){
             if(j*50.<=cut.ground[i])continue;
             auto& c=cut.at(i,j);
             f<<air.ordinal<<','<<utc<<','<<air.day<<','<<air.seed<<','<<air.from*180./M_PI
-             <<','<<air.speed<<','<<air.heating<<','<<air.moisture<<','<<(i-40)*50<<','
+             <<','<<air.speed<<','<<now.heating<<','<<now.moisture<<','<<(i-40)*50<<','
              <<cut.east[i]<<','<<cut.north[i]<<','<<j*50<<','<<cut.ground[i]<<','
              <<c.thermal<<','<<c.total<<','<<c.water<<','<<alt<<','<<british::feet(j*50.)<<','<<british::feet(cut.ground[i])
              <<','<<british::knots(c.thermal)<<','<<british::knots(c.total)
-             <<','<<british::hPa(convection::Profile::pressure(j*50.))<<','<<british::knots(air.speed)<<','<<british::feet(alt)<<'\n';
+             <<','<<british::hPa(convection::Profile::pressure(j*50.))<<','<<british::knots(air.speed)<<','<<british::feet(alt)<<','<<cut.dx<<','<<cut.dy<<','<<c.along<<'\n';
         }
         f.close();return bool(f);
     }
@@ -487,7 +595,7 @@ struct Observer {
     void nearest(){
         const Column* best=nullptr;double score=-1.;
         for(auto& c:columns){
-            if(!inRange(c.slice.x,c.slice.y)||c.id==target)continue;
+            if(!inRange(c.slice.x,c.slice.y)||c.id==target||c.slice.w<=.025)continue;
             double quality=(std::max(0.,c.slice.w)+.11*std::max(0.,c.anchor.w)+.02*c.water)/(600.+c.range);
             if(quality>score){score=quality;best=&c;}
         }
@@ -496,7 +604,7 @@ struct Observer {
     void launch(Session& s,const Land& land)const{
         s.route=0;s.wind=air.day?Session::dayWind(Day(air.day)):(air.thermal>0?4:air.speed==0?3:0);s.weatherSeed=int(air.seed);s.fieldSources=air.fieldSources;
         s.reset();
-        s.fromLab=true;s.air=air;s.air.epoch=seconds();
+        s.fromLab=true;s.air=atFlightTime();
         auto& f=s.f;f.x=x;f.y=y;f.z=std::max(alt,land.height(x,y)+120.);
         f.hdg=std::remainder(heading,2*M_PI);
         f.tas=f.ias/std::sqrt(ship::sigma(f.z));f.setAxes();
@@ -505,7 +613,7 @@ struct Observer {
     void present(Scene& scene,double ratio){
         aspect=ratio;
         inspect(scene.land);
-        scene.observe(camera,ratio,air,seconds(),!clouds);
+        scene.observe(camera,ratio,air,seconds(),!clouds,clearHaze);
     }
 };
 }

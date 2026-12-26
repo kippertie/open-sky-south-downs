@@ -26,6 +26,7 @@ struct CanopyCache {
         size_t bytes=0;
         int touched=0;
         float ready=0;
+        bool releasing=false;
     };
     std::array<Entry,pageCount> entries;
     std::array<size_t,pageCount> costs{};
@@ -137,7 +138,13 @@ struct CanopyCache {
     // resources are released off-thread. Metal retains in-flight buffers.
     void service(float dt,bool blocking=false){
         frame++;
-        for(auto& e:entries)if(e.page)e.ready=min(1.f,e.ready+dt/riseTime);
+        for(auto& e:entries)if(e.page){
+            // A departing graph yields to its crown, and a departing atlas to
+            // the shared mips. The same coverage test runs in either direction.
+            if(e.releasing&&!blocking)e.ready=std::max(0.f,e.ready-dt/.20f);
+            else e.ready=min(1.f,e.ready+dt/riseTime);
+            e.releasing=false;
+        }
         std::deque<Arrival> incoming;
         {
             std::unique_lock<std::mutex> guard(lock);
@@ -145,21 +152,44 @@ struct CanopyCache {
             incoming.swap(done);
         }
         std::vector<Page> discard;
+        std::deque<Arrival> waiting;
         for(auto& a:incoming){
             if(!a.spec){errors++;continue;}
             costs[a.id]=a.bytes;
-            while(resident>=hotLimit||bytes+a.bytes>capacity){
-                int victim=-1;
-                for(int i=0;i<pageCount;i++)if(entries[i].page){
-                    if(victim<0||priority[i]>priority[victim]||
-                       (priority[i]==priority[victim]&&entries[i].touched<entries[victim].touched))victim=i;
-                }
-                if(victim<0||priority[victim]<=priority[a.id])break;
-                auto& old=entries[victim];bytes-=old.bytes;resident--;evicted++;
-                discard.push_back(std::move(old.page));old={};
-            }
-            if(resident>=hotLimit||bytes+a.bytes>capacity||priority[a.id]>=1e8f){
+            if(priority[a.id]>=1e8f||a.bytes>capacity||entries[a.id].page){
                 discard.push_back(std::move(a.spec));continue;
+            }
+            // Do not evict anything for an arrival that cannot fit. Reserve
+            // victims in scratch space before touching either allocation.
+            std::array<int,hotLimit> victims;
+            int count=0,take=0;
+            size_t space=bytes;
+            if(resident>=hotLimit||space+a.bytes>capacity){
+                for(int i=0;i<pageCount;i++)
+                    if(entries[i].page&&priority[i]>priority[a.id])victims[count++]=i;
+                std::sort(victims.begin(),victims.begin()+count,[&](int l,int r){
+                    if(priority[l]!=priority[r])return priority[l]>priority[r];
+                    if(entries[l].touched!=entries[r].touched)return entries[l].touched<entries[r].touched;
+                    return l<r;
+                });
+                while(take<count&&(resident-take>=hotLimit||space+a.bytes>capacity))
+                    space-=entries[victims[take++]].bytes;
+            }
+            if(resident-take>=hotLimit||space+a.bytes>capacity){
+                discard.push_back(std::move(a.spec));continue;
+            }
+            bool fading=false;
+            if(!blocking)for(int j=0;j<take;j++){
+                auto& old=entries[victims[j]];
+                // A form outside the guarded flight cone has no fine detail
+                // in use. Only a still-requested form needs a reverse fade.
+                if(priority[victims[j]]<1e8f&&old.ready>0.f)fading=old.releasing=true;
+            }
+            if(fading){waiting.push_back(std::move(a));continue;}
+            for(int j=0;j<take;j++){
+                auto& old=entries[victims[j]];
+                bytes-=old.bytes;resident--;evicted++;
+                discard.push_back(std::move(old.page));old={};
             }
             auto& e=entries[a.id];
             e.page=std::move(a.spec);e.bytes=a.bytes;e.ready=blocking?1.f:0.f;e.touched=frame;
@@ -167,6 +197,9 @@ struct CanopyCache {
         }
         {
             std::lock_guard<std::mutex> guard(lock);
+            // Count deferred arrivals as completed work to throttle the
+            // loader and prevent a duplicate request during the short fade.
+            for(auto& a:waiting)done.push_back(std::move(a));
             for(auto& p:discard)retired.push_back(std::move(p));
             pending=int(work.size()+done.size())+(busy>=0);
         }

@@ -1,4 +1,5 @@
 #include "Aero.hpp"
+#include "Soaring.hpp"
 using namespace aero;
 
 namespace {
@@ -10,9 +11,10 @@ void cabinAir(Flight& f,const Weather& w,double dt){
     // Warm breath persists in a shut cockpit. Ram air clears first by the
     // DV cut-out and the panel outlet, then exchanges the whole cabin.
     double cold=sat((7.-w.airTemperature(f.z,f.time))*.145);
-    double damp=sat(.60*f.wetness+.75*f.rain+std::max(0.,w.moisture)*163.);
-    if(w.pattern==fronts::HillFog||w.pattern==fronts::GroundFog||w.pattern==fronts::Mist)
-        damp=sat(damp+.36*w.development);
+    auto now=fronts::at(w,f.time);
+    double damp=sat(.60*f.wetness+.75*f.rain+std::max(0.,now.moisture)*163.);
+    if(fronts::foggy(now.pattern))
+        damp=sat(damp+.36*now.development*now.coverage);
     double demand=sat(.78*cold+.74*damp+.29*damp*cold-.06);
     double through=.13+.87*sat(std::max(0.,f.tas)/22.);
     double port=sat(f.vent+.63*f.pilot.scoop)*through;

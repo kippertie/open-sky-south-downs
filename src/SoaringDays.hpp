@@ -53,11 +53,15 @@ inline bool prepare(Session& s,const Land& land,int n) {
             w.moisture=-.0006;
             place(44050.,-1250.,370.,87.);speed=30.;
             break;
-        case Marine:
+        case Marine: {
             fronts::apply(w,fronts::SeaBreeze);
             w.ordinal=172;w.epoch=7200.;
-            place(53500.,fronts::front(w,53500.,0.)+120.,810.,267.);
+            const auto now=fronts::at(w,0.);
+            double y=fronts::front(now,53500.,0.);
+            for(int i=0;i<2;i++)y=fronts::axisY(now,53500.,810.,810.-land.flowHeight(53500.,y),0.);
+            place(53500.,y,810.,274.);
             break;
+        }
         case Valley:
             fronts::apply(w,fronts::GroundFog);
             place(6640.,6700.,360.,116.);

@@ -46,14 +46,14 @@ double transmittance(const Cloud& c,double x,double y,double z,Sun sun) {
 void upperClouds(const Weather& w,double seconds,double x,double y,double radius,Field& out){
     out.clear();
     if(w.day!=Fair && w.day!=Shear)return;
-    convection::aloft(w.day,w.ordinal,w.seed,w.speed,w.from,w.moisture,seconds+w.epoch,
+    convection::aloft(w.day,w.ordinal,w.seed,w.speed,w.from,fronts::at(w,seconds).moisture,seconds+w.epoch,
                       x,y,radius,out);
 }
 
 void clouds(const Land& land,const Weather& w,double seconds,double x,double y,double radius,Field& out){
     lowerClouds(land,w,seconds,x,y,radius,out);
     if(w.day==Fair||w.day==Shear)
-        convection::aloft(w.day,w.ordinal,w.seed,w.speed,w.from,w.moisture,seconds+w.epoch,
+        convection::aloft(w.day,w.ordinal,w.seed,w.speed,w.from,fronts::at(w,seconds).moisture,seconds+w.epoch,
                           x,y,radius,out);
 }
 void lowerClouds(const Land& land,const Weather& w,double seconds,double x,double y,double radius,Field& out){
@@ -61,15 +61,16 @@ void lowerClouds(const Land& land,const Weather& w,double seconds,double x,doubl
     if(!w.day)return;
     double t=seconds+w.epoch;
     auto& state=convection::world(w,land,t,true);
+    auto now=fronts::at(w,seconds);
     for(size_t i:state.cloudPool){
         const auto& a=state.active[i];
         Cloud c;
         if(!a.body(state.env,t,c))continue;
-        fronts::adjust(c,w,seconds);
+        fronts::adjust(c,now,seconds,a.h);
         double r=radius+std::max(c.rx,c.ry)+std::hypot(c.shearX,c.shearY);
         if(convection::sq(c.x-x)+convection::sq(c.y-y)<=r*r)out.push_back(c);
     }
-    fronts::append(out,w,x,y,seconds,radius,&land);
+    fronts::append(out,now,x,y,seconds,radius,&land);
 }
 namespace {
 // Read the same instantaneous air as the aircraft, including neighbouring
@@ -79,7 +80,9 @@ double plumeAt(convection::World& s,double x,double y,double z,double h,double t
     if(auto* bin=s.candidates(x,y)){
         for(size_t k:*bin)s.active[k].contribute(s.env,x,y,z,h,t,total);
     }else for(auto& other:s.active)other.contribute(s.env,x,y,z,h,t,total);
-    return total.z*fronts::landFraction(s.patternState,x,y,t-s.patternState.epoch);
+    if(s.patternState.contrast<=2.)return total.z;
+    double elapsed=t-s.patternState.epoch;
+    return total.z*fronts::landFraction(fronts::at(s.patternState,elapsed),x,y,elapsed,h);
 }
 bool readCore(const Land& land,convection::World& s,const convection::Pulse& p,double t,ThermalCore& c){
     if(c.remaining< -39.||c.remaining>p.feed+30.)return false;
@@ -117,6 +120,7 @@ double ringLift(const Land& land,const Weather& w,double seconds,const ThermalCo
     constexpr int N=12;
     double t=seconds+w.epoch;
     auto* s=w.day?&convection::world(w,land,t,true):nullptr;
+    auto now=fronts::at(w,seconds);
     Weather steady=w;steady.day=Legacy;steady.turbulence=0.;
     if(s)steady.thermal=0.;
     double sum=0.;
@@ -129,7 +133,7 @@ double ringLift(const Land& land,const Weather& w,double seconds,const ThermalCo
         double rate=air.z+std::max(0.,air.ridge)*(w.ridgeGain(x,y,seconds)-1.);
         if(s){
             rate+=plumeAt(*s,x,y,c.z,h,t);
-            if(!fronts::natural(w.pattern))rate+=fronts::effects(w,x,y,c.z,h,seconds).z;
+            if(!fronts::natural(now.pattern))rate+=fronts::effects(now,x,y,c.z,h,seconds).z;
         }
         sum+=rate;
     }
@@ -176,6 +180,7 @@ double workingBand(const Land& land,const Weather& w,double seconds){
     auto& env=world(w,land,seconds+w.epoch,true).env;
     double cap=env.cap+28.;
     if(w.day==Blue)return cap;
+    if(env.target)return std::max(310.,std::min(cap,env.target)-55.);
     // First saturation of a weak parcel. Check individual condensation
     // levels as well before entering or continuing a climb.
     double lower=0.,upper=cap;
@@ -246,7 +251,8 @@ void thermalCores(const Land& land,const Weather& w,double seconds,double z,
 double Weather::rainAt(const Land& land,double x,double y,double z,double t) const {
     if(day!=soaring::Fair&&day!=soaring::Shear)return 0.;
     if(!std::isfinite(x+y+z+t+epoch))return 0.;
-    if(!fronts::natural(pattern))return fronts::effects(*this,x,y,z,std::max(0.,z-land.flowHeight(x,y)),t).rain;
+    auto now=fronts::at(*this,t);
+    if(!fronts::natural(now.pattern))return fronts::effects(now,x,y,z,std::max(0.,z-land.flowHeight(x,y)),t).rain;
     return soaring::convection::world(*this,land,t+epoch,true).rainAt(x,y,z,t+epoch);
 }
 
@@ -361,9 +367,10 @@ Wind Weather::sample(const Land& land,double x,double y,double z,double t) const
     if(day){
         auto& state=soaring::convection::world(*this,land,t,true);
         state.local(x,y,z,h,t,out);
-        if(fronts::natural(pattern))out.rain=state.rainAt(x,y,z,t);
+        auto now=fronts::at(*this,t-epoch);
+        if(fronts::natural(now.pattern))out.rain=state.rainAt(x,y,z,t);
         else{
-            auto e=fronts::effects(*this,x,y,z,h,t-epoch);
+            auto e=fronts::effects(now,x,y,z,h,t-epoch);
             out.x+=e.x;out.y+=e.y;out.z+=e.z;out.rain=e.rain;
         }
     }else if(thermal>0 && h<1580.) {

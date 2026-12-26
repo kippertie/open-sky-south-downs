@@ -8,6 +8,7 @@ struct GardenBake {
     id<MTLRenderPipelineState> pipeline=nil;
     id<MTLTexture> colour=nil,profile=nil;
     F area={};
+    bool empty=false;
     bool prepare(id<MTLDevice> device,id<MTLLibrary> lib){
         auto p=[MTLRenderPipelineDescriptor new];
         p.vertexFunction=[lib newFunctionWithName:@"propertyVertex"];
@@ -36,13 +37,17 @@ struct GardenBake {
     void bake(const Scene& scene,id<MTLCommandBuffer> cmd,const chanctonbury::Tiles& tiles){
         const auto& eye=scene.cam.eye;
         float x=roundf(eye.x/80.f)*80.f,y=roundf(eye.y/80.f)*80.f;
-        if(area.z>0.f&&x==area.x&&y==area.y)return;
+        if((empty||area.z>0.f)&&x==area.x&&y==area.y)return;
         F next={x,y,1.f/640.f,640.f/2048.f};
         std::vector<Scene::Plot> nearby;
         for(const auto& t:scene.plots){
             float margin=320.f+.5f*(t.length+t.width);
             if(fabsf(t.x-x)<margin&&fabsf(t.y-y)<margin)nearby.push_back(t);
         }
+        // The receiving shader checks area.z. Cache empty regions too,
+        // so no stale garden is sampled and no blank atlas needs clearing.
+        empty=nearby.empty();
+        if(empty){area={x,y,0.f,0.f};return;}
         // Grass before drives and patios. Input order is stable across
         // recentering, even along shared boundaries of two small gardens.
         std::stable_sort(nearby.begin(),nearby.end(),[](const auto& a,const auto& b){return a.kind<b.kind;});

@@ -10,10 +10,12 @@ struct Pulse {
     // Used in the simulator checks only.
     double distance=0.,age=0.,delay=0.;
 };
-inline Pulse signal(const Weather& w,double seconds,Axis observer,Axis right={}){
+inline Pulse signal(const Weather& input,double seconds,Axis observer,Axis right={}){
     using namespace fronts;
     Pulse out{};
-    if(w.pattern!=Thunder)return out;
+    auto w=fronts::at(input,seconds);
+    if(w.pattern!=Thunder&&at(input,seconds-74.).pattern!=Thunder)return out;
+    w.pattern=Thunder;
     double size=grid(w),clock=seconds+w.epoch;
     double drift=clock*w.speed*.84;
     int u=int(std::floor((observer.x+drift*sin(w.from))/size));
@@ -26,7 +28,9 @@ inline Pulse signal(const Weather& w,double seconds,Axis observer,Axis right={})
         int k=int(floor(phase/period));
         double age=phase-period*k;
         if(age>74.)continue;
-        auto c=cell(w,i,j,seconds-age,size,true);
+        auto event=at(input,seconds-age);
+        if(event.pattern!=Thunder)continue;
+        auto c=cell(event,i,j,seconds-age,size,true);
         if(c.rain<1.02f||c.depth<2120.f)continue;
         uint32_t r=key(i,k,id);
         if(pick(r,12)>clip(c.rain*.71))continue;
@@ -37,7 +41,7 @@ inline Pulse signal(const Weather& w,double seconds,Axis observer,Axis right={})
         double d=delta.length();
         if(d>21100.)continue;
         double power=(.47+.49*pick(r,7))*fade((21100.-d)/6400.);
-        double speed=331.3+.606*w.airTemperature(.5*(source.z+observer.z),seconds-age);
+        double speed=331.3+.606*input.airTemperature(.5*(source.z+observer.z),seconds-age);
         double delay=d/std::clamp(speed,310.,355.);
         // A single diffuse in-cloud discharge. Never brighten the whole
         // framebuffer or pulse the cockpit and menus.

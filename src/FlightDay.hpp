@@ -10,7 +10,7 @@ struct Start {
     void apply(Weather& w)const{
         w.ordinal=ordinal;
         w.epoch=w.day==soaring::Single?std::clamp(epoch,-300.,810.):epoch;
-        w.holdSun=fixed;
+        w.holdSun=fixed;w.sunAnchor=0.;
     }
 };
 inline constexpr Start spring{},summer{172,9000.},autumn{293,13500.},winter{15,-3600.};
@@ -33,12 +33,12 @@ inline NSArray<NSString*> *sdMonths(){
 }
 inline NSString* sdDate(const Weather& w,double elapsed=0.){
     if(!w.ordinal)return @"Reference light";
-    int d,m,t=flightday::clock(w.ordinal,w.solarTime(elapsed),d,m);
+    int d,m,t=flightday::clock(w.ordinal,w.epoch+elapsed,d,m);
     return [NSString stringWithFormat:@"%d %@   ·   %02d:%02d UTC",d,[sdMonths()[m] substringToIndex:3],t/3600,(t/60)%60];
 }
 inline NSArray<NSString*> *sdConditions(){
     return @[@"Ridge wind",@"Broken cumulus",@"Blue thermals",@"Single cell",@"Wind shear",
              @"Overdeveloped cumulus",@"Stratus",@"Hill fog",@"Low-lying fog",@"Mist",
-             @"Light rain",@"Scattered showers",@"Thunderous showers",@"Strong convection",@"Sea-breeze front",@"High cloudbase"];
+             @"Light rain",@"Scattered showers",@"Thunderous showers",@"Strong convection",@"Sea-breeze front",@"High cloudbase",@"Building storms"];
 }
 #endif

@@ -15,11 +15,11 @@
     void (^_edit)(NSInteger,NSInteger);
     NSTextField *_rate,*_caption,*_sizeNote;
     NSSegmentedControl *_preset,*_range,*_size,*_scale;
-    NSButton *_detail[graphics::DetailPreset::options.size()],*_previous;
+    NSButton *_detail[graphics::DetailPreset::options.size()],*_previous,*_nimbus;
     int _frames;
 }
 -(instancetype)initWithEdit:(void(^)(NSInteger,NSInteger))edit {
-    if(!(self=[super initWithFrame:NSMakeRect(0,0,370,444)]))return nil;
+    if(!(self=[super initWithFrame:NSMakeRect(0,0,370,468)]))return nil;
     _edit=[edit copy];_frames=-3;
     self.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     self.autoresizingMask=NSViewMinXMargin|NSViewMinYMargin;
@@ -42,14 +42,14 @@
         s.selectedSegmentBezelColor=accent;
         [s setAccessibilityLabel:name];[self addSubview:s];return s;
     };
-    deck::label(self,@"Scene detail",20,398,210,21,nil,NSFontWeightSemibold);
-    _rate=deck::label(self,@"",230,404,120,13,deck::mint());
+    deck::label(self,@"Display",20,422,210,21,nil,NSFontWeightSemibold);
+    _rate=deck::label(self,@"",230,428,120,13,deck::mint());
     _rate.alignment=NSTextAlignmentRight;
     _rate.font=[NSFont monospacedDigitSystemFontOfSize:13 weight:NSFontWeightSemibold];
     _rate.toolTip=@"Recent frames per second during flight or replay";
-    _preset=segments(@"Scene detail",@[@"Light",@"Balanced",@"High"],20,NSMakeRect(17,367,336,31));
+    _preset=segments(@"Scene detail",@[@"Light",@"Balanced",@"High"],20,NSMakeRect(17,391,336,31));
     _preset.toolTip=@"Press 1 for Light, 2 for Balanced or 3 for High.";
-    _caption=deck::label(self,@"",20,342,332,12.5,grey);
+    _caption=deck::label(self,@"",20,364,215,12,grey);
 
     // Keep indexes in DetailPreset::options order, even when regrouped here.
     NSArray *labels=@[@"Crew detail",@"Fine shadows",@"Pilot detail",@"Fine clouds",
@@ -61,17 +61,23 @@
         @"Show finer detail on nearby vehicles, walkers and dogs.",
         @"Add gloss and reflections to the glider finish.",
         @"Add surface depth to fields and other ground textures."];
-    constexpr int order[]={0,1,4,3,2,6,5};
+    _nimbus=[NSButton checkboxWithTitle:@"Nimbus clouds" target:self action:@selector(toggle:)];
+    _nimbus.tag=27;_nimbus.frame=NSMakeRect(19,326,162,24);
+    _nimbus.toolTip=@"Untick for the original Open Sky 0.28.1 clouds.";
+    [self addSubview:_nimbus];
+    deck::rule(self,NSMakeRect(20,356,330,1));
+    deck::rule(self,NSMakeRect(20,319,330,1));
+    constexpr int order[]={3,6,1,4,0,2,5};
     static_assert(std::size(order)==graphics::DetailPreset::options.size());
     for(int index=0;index<int(std::size(order));++index){
         int bit=order[index];
         auto b=[NSButton checkboxWithTitle:labels[bit] target:self action:@selector(toggle:)];
         b.tag=bit==6?26:14+bit;b.toolTip=tips[bit];
-        b.frame=NSMakeRect(19+(index%2)*173,307-(index/2)*29,160,24);
+        b.frame=index==0?NSMakeRect(192,326,160,24):NSMakeRect(19+((index-1)%2)*173,283-((index-1)/2)*32,160,24);
         _detail[bit]=b;[self addSubview:b];
     }
-    _previous=[NSButton buttonWithTitle:@"Previous detail" target:self action:@selector(toggle:)];
-    _previous.frame=NSMakeRect(186,216,171,31);_previous.tag=23;
+    _previous=[NSButton buttonWithTitle:@"Previous" target:self action:@selector(toggle:)];
+    _previous.frame=NSMakeRect(237,358,120,30);_previous.tag=23;
     _previous.toolTip=@"Swap the seven detail choices with the previous set. The draw distance, resolution and scaling stay as they are.";
     [self addSubview:_previous];
     deck::rule(self,NSMakeRect(20,203,330,1));
@@ -111,9 +117,11 @@
     using D=graphics::DetailPreset;
     int value=D::read(s),mode=D::mode(s);
     _preset.selectedSegment=mode;
-    _caption.stringValue=!metal?@"Shift G switches renderer when Metal is available.":
-        mode<0?@"Custom   ·   Ticked options use extra detail.":
-        @[@"Standard models and shadows for faster flight.",@"Detailed scenery with standard clouds.",@"Maximum scene detail including finer clouds."][mode];
+    _nimbus.state=s.nimbusClouds?NSControlStateValueOn:NSControlStateValueOff;
+    _nimbus.enabled=metal;
+    _caption.stringValue=!metal?@"Shift G switches renderer.":
+        mode<0?@"Custom detail":
+        @[@"Light scenery · Standard clouds",@"Full scenery · Standard clouds",@"Full scenery · Fine clouds"][mode];
     _previous.enabled=metal&&presets.previous>=0&&presets.previous!=value;
     for(int i=0;i<int(D::options.size());i++){
         _detail[i].state=value&(1<<i)?NSControlStateValueOn:NSControlStateValueOff;

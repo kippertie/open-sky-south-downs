@@ -16,7 +16,7 @@ constexpr size_t batchSize=32,maxRows=1024,keepFiles=20;
 inline NSString *directory(){
     NSURL *library=[NSFileManager.defaultManager URLsForDirectory:NSLibraryDirectory
         inDomains:NSUserDomainMask].firstObject;
-    return [library.path stringByAppendingPathComponent:@"Logs/SouthDownsPilot/Jolts"];
+    return [library.path stringByAppendingPathComponent:@"Logs/OpenSkyNimbus/Jolts"];
 }
 
 struct Window {

@@ -14,6 +14,11 @@ struct HandRanges {
     };
     Span spans[2]{};
     unsigned used=0;
+    struct Exterior {
+        size_t first=0,count=0;
+        bool portrait=false;
+    } exterior;
+    bool indexExterior=false;
 };
 // One immutable copy of the model's faces in each winding order.
 std::vector<uint16_t> handIndices();

@@ -162,11 +162,11 @@
                 if(c.remaining<30.)dot(p,r-1.,rgb(0x162f3c,opacity));
             }
         }
-        if(air.pattern==fronts::SeaBreeze&&forecastLayer!=outlook::Slope){
+        if(fronts::at(air,horizon).pattern==fronts::SeaBreeze&&forecastLayer!=outlook::Slope){
             auto path=[NSBezierPath bezierPath];
             bool connected=false;
             for(double x=RangeGrid::west;x<=RangeGrid::east;x+=300.){
-                double y=fronts::front(air,x,horizon);
+                double y=fronts::front(fronts::at(air,horizon),x,horizon);
                 if(!_land->within(x,y)){connected=false;continue;}
                 auto q=[self screenX:x y:y];
                 if(connected)[path lineToPoint:q];else [path moveToPoint:q];
@@ -191,7 +191,7 @@
         used.push_back(box);chip(box,rgb(0x081e29,.9));
         int d,m,t=flightday::clock(air.ordinal?air.ordinal:100,air.epoch+horizon,d,m);
         NSString *time=[NSString stringWithFormat:@"%02d:%02d UTC",t/3600,t/60%60];
-        bool sea=air.pattern==fronts::SeaBreeze&&forecastLayer!=outlook::Slope;
+        bool sea=fronts::at(air,horizon).pattern==fronts::SeaBreeze&&forecastLayer!=outlook::Slope;
         NSString *caption=[NSString stringWithFormat:@"%@    ·    %03d°  %.0f kt%@",time,(int(lround(air.from*180./M_PI))+720)%360,air.speed*3600./1852.,sea?@"    ·    Sea front":@""];
         label(caption,{x+12,H-29},12.,sea?mint:pale,false,NSFontWeightSemibold);
         auto key=[&](int offset,int tint,NSString *word){

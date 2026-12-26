@@ -106,6 +106,8 @@ struct Renderer : Specimen {
     id<MTLCommandQueue> queue;
     id<MTLLibrary> lib;
     id<MTLDepthStencilState> depth,readOnly;
+    bool clearAir=false;
+    Pipeline clearNear,clearFar,blueSpeck;
     Pipeline scaffold,pickScaffold,trunk,pickTrunk,grow,edges,canopy,distantCanopy,speck,pick;
     Texture grain;
     // Shared by stems, picking and small leaf sprays. Initialise on the
@@ -216,7 +218,13 @@ struct Renderer : Specimen {
         canopy=pipeline(@"crown",@"canopy",Pass::coverage);
         distantCanopy=pipeline(@"crown",@"distantCanopy",Pass::coverage);
         if(!distantCanopy)distantCanopy=canopy;
+        clearNear=pipeline(@"crown",@"clearNear",Pass::coverage);
+        clearFar=pipeline(@"crown",@"clearFar",Pass::coverage);
+        if(!clearNear)clearNear=canopy;
+        if(!clearFar)clearFar=distantCanopy;
         speck=pipeline(@"crown",@"speck",Pass::over);
+        blueSpeck=pipeline(@"crown",@"blueSpeck",Pass::over);
+        if(!blueSpeck)blueSpeck=speck;
         MTLDepthStencilDescriptor* d=[MTLDepthStencilDescriptor new];
         d.depthCompareFunction=MTLCompareFunctionGreater;d.depthWriteEnabled=YES;
         depth=[dev newDepthStencilStateWithDescriptor:d];d.depthWriteEnabled=NO;

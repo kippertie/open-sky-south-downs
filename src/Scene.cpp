@@ -229,14 +229,13 @@ bool Scene::load(std::string root,bool makeSoftwareMips){
             }
             // Retain every perimeter sample, including between blocks at
             // different detail settings. Link it to the low-resolution interior.
-            bool protectedCells=false;
+            auto targets=step<10?std::make_shared<crest::Targets>(size):nullptr;
             auto reduce=[&](bool protect){
                 int stride=step<10?int(crest::Paths::span/step):d==10?3:5;
                 for(int i=X;i<right;i+=stride)for(int j=Y;j<top;j+=stride){
                     int u=i+stride,v=j+stride;
                     auto keep=[&](int I,int J){return protect&&paths.keep(int(x+I*step),int(y+J*step));};
                     if(keep(i,j)){
-                        protectedCells=true;
                         for(int l=i;l<u;l++)for(int m=j;m<v;m++){
                             auto &a=grid[l][m],&b=grid[l+1][m],&c=grid[l][m+1],&q=grid[l+1][m+1];
                             far.insert(far.end(),{a,b,c,c,b,q});
@@ -245,6 +244,11 @@ bool Scene::load(std::string root,bool makeSoftwareMips){
                     }
                     bool south=j==Y||keep(i,j-stride),east=u==right||keep(u,j);
                     bool north=v==top||keep(i,v),west=i==X||keep(i-stride,j);
+                    if(targets){
+                        unsigned edges=unsigned(south)+2u*east+4u*north+8u*west;
+                        crest::build(grid,i,j,stride,edges,X,Y,*targets,far);
+                        continue;
+                    }
                     auto &a=grid[i][j],&b=grid[u][j],&c=grid[i][v],&q=grid[u][v];
                     if(!south&&!east&&!north&&!west){
                         far.insert(far.end(),{a,b,c,c,b,q});continue;
@@ -259,11 +263,9 @@ bool Scene::load(std::string root,bool makeSoftwareMips){
             };
             if(d<300)reduce(step<10);
             finishAt(x+X*step,y+Y*step,size*step,16500,step<10?380.f:d==10?1240.f:3100.f);
-            if(protectedCells){
-                reduce(false);
-                patches.back().distant={coarseStart,int(far.size())-coarseStart};
-                coarseStart=int(far.size());
-            }
+            // Keep the protected strip in the coarse topology too. There is
+            // no second, abrupt swap when the last path marking fades.
+            patches.back().crestTargets=std::move(targets);
         }
         if(d==300)continue;
         bool core=d==10,middle=d==30 || (y>=1500 && y<6300);
@@ -394,6 +396,11 @@ bool Scene::load(std::string root,bool makeSoftwareMips){
                 lo={std::min(lo.x,point.x),std::min(lo.y,point.y),std::min(lo.z,point.z)};
                 hi={std::max(hi.x,point.x),std::max(hi.y,point.y),std::max(hi.z,point.z)};
             }
+        }
+        if(p.groundPatch){
+            const int terrain=Piece::terrainFor(lo.x,lo.y,hi.x,hi.y);
+            for(auto* piece:{&p.range,&p.coarse,&p.distant})
+                if(piece->opaqueTerrain)piece->opaqueTerrain=terrain;
         }
         p.midpoint=(hi+lo)*.5f;
         p.extents=(hi-lo)*.5f+P{.03f,.03f,.03f};
@@ -547,7 +554,7 @@ Axis Scene::orient(Flight& pose,const Weather&w,double look,double dt,double ele
         pose.step(1./120.,controls,land,w);
         pose.x=x;pose.y=y;pose.z=z;
     }else if(pose.forward.length()<.5)pose.setAxes();
-    atmosphere=w;airTime=time;hideWater=false;
+    atmosphere=w;airTime=time;hideWater=false;clearHaze=false;
     cam.sun=soaring::sunlight(w.ordinal,w.solarTime(time));
     shadow.set(pose,cam.sun);
     if(cam.sun.z>.015f)shadow.shapeOf(pose);else shadow.shell.clear();
@@ -609,10 +616,10 @@ void Scene::prepare(const Flight& f,const Weather&w,double look,double dt,double
         if(pose.motor.rpm>0.)cockpitRotor(moving,pose,eye,cam.sun);
     }
 }
-void Scene::observe(const ViewCam& v,double aspect,const Weather& w,double seconds,bool clearClouds){
+void Scene::observe(const ViewCam& v,double aspect,const Weather& w,double seconds,bool clearClouds,bool clearAir){
     // An independent camera. Never step a Flight or touch the recorder.
     ridgeGuide.image.enabled=0;
-    atmosphere=w;airTime=seconds;hideWater=clearClouds;
+    atmosphere=w;airTime=seconds;hideWater=clearClouds;clearHaze=clearAir;
     canopyWater={};
     // Ground and tracking cameras share the live clock, including a
     // selected fixed sun. Weather and ground actors continue moving.
@@ -674,7 +681,9 @@ void Scene::gather(double aspect){
 #endif
     visible.clear();
     for(auto& layer:layers)layer.clear();
-    float lod=quality.settings().terrain;
+    // Keep terrain transitions independent of discrete feedback steps.
+    // The eased range retains both endpoints of the original Metal ladder.
+    float lod=1.f-(1.f-quality.range)*(.36f/.46f);
     for(const auto& p:patches){
         P v=p.centre-cam.eye;
         float r2=dot(v,v);
@@ -690,7 +699,14 @@ void Scene::gather(double aspect){
         // paint has faded. Keep its supporting triangles through the fade.
         bool attached=p.farLimit==16500.f&&p.switchAt>=1240.f&&r2<(640.f+p.radius)*(640.f+p.radius);
         if(p.trees&&p.coarse.count)attached=r2<(525.f+p.radius)*(525.f+p.radius);
-        if(!attached&&p.coarse.count&&r2*cam.tanH*cam.tanH>.7041f*lod*lod*p.switchAt*p.switchAt)
+        if(p.crestTargets){
+            // Mirror the patch-wide transition in staticScene. Allow a small
+            // guard interval at the fully collapsed end. Zoom and position
+            // drive this transition continuously, never an adaptive tier.
+            float dz=std::max(0.f,cam.eye.z-300.f);
+            float lens=std::min(cam.tanH,1.f);
+            if((v.x*v.x+v.y*v.y+dz*dz)*lens*lens>380.f*380.f)range=p.coarse;
+        }else if(!attached&&p.coarse.count&&r2*cam.tanH*cam.tanH>.7041f*lod*lod*p.switchAt*p.switchAt)
             range=p.distant.count&&r2>p.drapedTo*p.drapedTo?p.distant:p.coarse;
         auto& batch=layers[!p.trees?0:r2<400.f*400.f?1:r2<820.f*820.f?2:r2<1600.f*1600.f?3:4];
         if(!batch.empty()&&batch.back().first+batch.back().count==range.first&&batch.back().band==range.band&&

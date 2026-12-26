@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/tests
-data="$PWD/build/Open Sky.app/Contents/Resources"
+data="$PWD/build/South Downs Open Sky.app/Contents/Resources"
 flags=(-std=c++17 -O2 -mmacosx-version-min=13.0 -fblocks -DSOUTH_DOWNS_PILOT -Isrc)
 for test in AdaptiveDetail Runner Footpaths Launch; do
     clang++ "${flags[@]}" "Tests/$test.cpp" build/verify/{Land,Flight,Weather,Life}.cpp.o -lz -o "build/tests/$test"
@@ -18,4 +18,8 @@ for test in AdaptiveDetail Runner Footpaths Launch; do
         fi
         tail -n 3 result.txt
     )
+done
+for test in CrestMorph CrestMap Exterior Woodland; do
+    clang++ "${flags[@]}" "Tests/$test.cpp" build/verify/{Land,Flight,Weather,Life,Aircraft,Cockpit}.cpp.o -lz -o "build/tests/$test"
+    "build/tests/$test" "$data"
 done

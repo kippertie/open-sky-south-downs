@@ -40,8 +40,8 @@ inline bool generate(Session& s, const Land& land, int index){
         constexpr int hz=ReplayTape::hz;
         for(int i=0;i<22*hz&&!s.paused;++i){
             double t=double(i)/hz;
-            s.keys[2]=(t>.60&&t<1.18)||(t>2.68&&t<3.06);
-            s.keys[0]=t>1.55&&t<2.45;
+            s.keys[Session::rightPedal]=(t>.60&&t<1.18)||(t>2.68&&t<3.06);
+            s.keys[Session::leftPedal]=t>1.55&&t<2.45;
             double pulse=t<4.?sin(ship::rad*90*t):0.;
             s.x=pointerFor(.29*pulse);
             s.y=pointerFor(-.11*pulse);
@@ -78,7 +78,7 @@ inline bool generate(Session& s, const Land& land, int index){
         double t=double(i)/hz;
         double u=0;
         if(dive){
-            s.keys[126]=true;
+            s.keys[1]=true;
             u=-.375;
         }else if(index==5){
             // Same lever commands as a pilot. Airbrake and gear motion is
@@ -91,7 +91,7 @@ inline bool generate(Session& s, const Land& land, int index){
         }else{
             if(index==3){
                 u=ship::mix(.18,1.,std::min(1.,t/12.));
-                s.keys[2]=t>=9.5&&t<13.8;
+                s.keys[Session::rightPedal]=t>=9.5&&t<13.8;
             }else{
                 double ramp=index==1?21.:18., w=std::min(1.,t/ramp);
                 double ease=w*w*(3.-2.*w);

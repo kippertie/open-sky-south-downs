@@ -76,30 +76,49 @@ struct Profile {
     // Bulk mixed layer. The precharged reference cases retain their fixed sounding.
     double theta=293.15, dawn=293.15, initialQ=0., maxCap=1850., meanSensible=0.;
     double gradient=.00395, moistureGradient=.00000044, inversion=.033;
+    // Fit the water content of a representative unsaturated parcel to
+    // the selected MSL height. Use the same dry lapse and geometric
+    // entrainment as ascend(). Real donors keep their own heat, terrain
+    // and evaporation, and must still reach saturation to make cloud.
+    double target=0.;
+    void setWaterForBase(){
+        if(!target)return;
+        constexpr double rate=.000725;
+        double retained=std::exp(-rate*std::max(0.,target-85.));
+        double distance=(1.-retained)*slab/std::expm1(rate*slab);
+        double dry=theta-.0094*target+1.25*retained-(g/cp-.0094)*distance;
+        double water=capacity(dry,pressure(target))+.00000053*(target-distance)-.00031*retained;
+        q=std::clamp(water,.001,.995*capacity(theta,101325.));
+    }
     explicit Profile(const Weather& w):ux(-sin(w.from)*w.speed),uy(-cos(w.from)*w.speed) {
         // A smoothly turning and strengthening wind through the mixed layer.
         double turn=w.day==Shear?.42:.078, accel=w.day==Shear?.38:.128;
         shiftX=accel*ux-turn*uy; shiftY=accel*uy+turn*ux;
-        showers=(w.day==Fair||w.day==Shear)&&fronts::natural(w.pattern);
+        if(w.shearMS>=0.){
+            // Keep the preset's veering direction, even with a calm surface.
+            double scale=w.shearMS/std::hypot(accel,turn);
+            shiftX=scale*(-accel*sin(w.from)+turn*cos(w.from));
+            shiftY=scale*(-accel*cos(w.from)-turn*sin(w.from));
+        }
+        showers=w.day==Fair||w.day==Shear;
         cap=w.day==Shear?1510.:1625.;
         q=(w.day==Blue?.00535:w.day==Single?.00912:.00951)+w.moisture;
         if(w.ordinal && w.day!=Single){
             double winter=.5*(1.-std::cos((w.ordinal-192.)*(2*M_PI/365.)));
-            theta=dawn=286.45-10.6*winter+std::clamp(w.temperatureBias,-14.,12.);
+            theta=dawn=286.45-10.6*winter+std::clamp(w.temperatureBias,-20.,20.);
             q=initialQ=std::clamp((w.day==Blue?.52:.853)*capacity(theta,101325.)+w.moisture,
                                  .001,capacity(theta,101325.)*.994);
             gradient=(w.day==Shear?.00465:.00395)+winter*.0025;
             cap=230.;
             maxCap=(w.day==Shear?1550.:1830.)-560.*winter;
             inversion=(w.day==Shear?.045:.029)+winter*.008;
-            double a=fronts::amount(w);
-            if(w.pattern==fronts::Strong||w.pattern==fronts::Thunder){
-                gradient*=1.-.24*a;maxCap+=525.*a;inversion*=.91;
-            }else if(w.pattern==fronts::Overgrowth){
-                gradient*=.91;inversion*=1.35;maxCap-=118.;
-            }else if(fronts::dense(w.pattern)){
-                gradient*=1.+.7*a;maxCap*=1.-.38*a;
-            }
+            // Free-air stability controls thermal depth independently
+            // of which template supplied the sounding. Large-scale ascent
+            // also raises the lid, even before cloud forms.
+            double steep=w.lapse-5.8;
+            gradient=std::clamp(gradient-.00088*steep,.00125,.009);
+            maxCap+=std::clamp(435.*steep+23.*w.uplift,-670.,515.);
+            inversion*=std::clamp(1.-.095*steep,.78,1.29);
             // Growth here scales as sqrt(energy / potential-temperature gradient).
             // Adjust the morning profile and inversion height together, before
             // any saturated plumes form. Terrain and latent heat still matter.
@@ -107,6 +126,16 @@ struct Profile {
             gradient/=depth*depth;
             maxCap=std::min(2500.,maxCap*depth);
         }
+        target=fronts::targetBase(w);setWaterForBase();
+    }
+    // Advect a changing sounding through the mixed layer without losing
+    // local heat, evaporation or the history of a growing inversion.
+    void force(const Weather& w){
+        Profile next(w);
+        theta+=next.dawn-dawn;dawn=next.dawn;
+        q=std::clamp(q+next.initialQ-initialQ,.001,capacity(theta,101325.)*.995);
+        initialQ=next.initialQ;gradient=next.gradient;inversion=next.inversion;
+        maxCap=next.maxCap;target=next.target;setWaterForBase();
     }
     static double shear(double z){return std::clamp(z/1500.,0.,1.6);}
     static double pressure(double z){return 101325.*std::pow(1.-.0094*z/293.15,3.636);}
@@ -120,20 +149,22 @@ struct Profile {
     // Encroachment into an initially stable layer: integrate sensible heat
     // against the area of the triangle in the potential-temperature profile.
     // New air entrained through the cap is drier. Surface evaporation supplies
-    // water. Set no target LCL: each rising parcel finds its own saturation.
+    // water. Manual mode supplies the humidity boundary condition instead.
     void evolve(double sensible,double evaporated,double dt){
         constexpr double rho=1.19;
         meanSensible+=(1.-std::exp(-dt/360.))*(sensible-meanSensible);
         double previous=cap;
         // Include a modest entrainment heat flux from the warm inversion.
         double kinematic=1.18*std::max(0.,sensible-12.)/(rho*cp);
-        cap=std::min(maxCap,std::sqrt(cap*cap+2.*kinematic*dt/gradient));
-        double added=cap-previous;
+        cap=cap>maxCap?maxCap+(cap-maxCap)*std::exp(-dt/1200.):
+            std::min(maxCap,std::sqrt(cap*cap+2.*kinematic*dt/gradient));
+        double added=std::max(0.,cap-previous);
         double overflow=std::max(0.,kinematic*dt-.5*gradient*added*(cap+previous));
         double increase=gradient*added+overflow/cap;
         theta+=increase-(theta-dawn)*dt/(meanSensible<28.?9000.:125000.);
         // Drying from mixing with free air above the inversion. Height is in m.
         double upper=std::max(.001,initialQ-.00132-.00000106*(previous+cap)*.5);
+        if(target){setWaterForBase();return;}
         q+=(added*(upper-q)+evaporated*dt/rho)/cap;
         q=std::clamp(q,.001,capacity(theta,101325.)*.995);
     }
@@ -146,7 +177,7 @@ struct Patch {
     uint32_t id,sequence;
     double absorptance=0,hx=0,hy=0;
     size_t first=0,count=0;
-    double focus=0,limit=0;
+    double focus=0,limit=0,supply=0;
     void absorb(double dt){
         double radiation=std::max(0.,incident*(.235+.765*shade)-58.);
         // Integrate the first-order soil/skin store exactly for uniform forcing.
@@ -187,14 +218,18 @@ struct Pulse {
     double lcl=0,wetAt=0,crestAt=0,evap=0,liquid=0;
     int n=0;
     bool local=false;
-    double coherence=0.;
+    double coherence=0., train=0.;
     double exchange=0., shoulder=0.;
     void organise(const Weather& w){
         // Variation belongs to the parcel, never the glider. Keep the
         // occasional tight bubble, more pronounced in sheared conditions.
         double intact=.52+.48*ease(variate(id,88));
-        double broken=w.day==Shear?.38:w.pattern==fronts::Thunder?.48:
-                      w.pattern==fronts::Showers?.68:1.;
+        double storm=fronts::convectiveRain(w.pattern)?1.-w.coverage*(.32+.20*w.severity):1.;
+        double broken=w.day==Shear?.38:storm;
+        if(w.shearMS>=0.){
+            // The existing shear-day coherence loss is gradual in manual mode.
+            broken=storm*(1.-.70*ease((w.shearMS-.5)/5.5));
+        }
         coherence=intact*broken;
         if(w.ordinal && w.day!=Single){
             // Shallower mixing and modest surface heating favour lateral
@@ -219,7 +254,7 @@ struct Pulse {
         double chi=T0+(g*h+latent*qt)/cp;
         // Small packets have a larger mixing interface for each unit
         // of mass. Many dilute before reaching saturation or the lid.
-        double rate=local?.00145+.00110*variate(id,6):.00053+.00039*variate(id,6);
+        double rate=local?.00325+.00320*variate(id,6):.00053+.00039*variate(id,6);
         double mix=1.-std::exp(-slab*rate);
         double elapsed=0.,previous=0.;
         column[0]={0.f,1.35f,0.f};
@@ -331,11 +366,16 @@ struct Pulse {
         }
         if(top<=lcl)return false;
         double remnant=ease((age-wetAt-feed)/(crestAt-wetAt+evap));
+        // Loss of the lower feeder precedes the last condensate reaching
+        // cloud top. Thin that detached base into a ragged veil, keeping
+        // spreadout under a humid lid for longer. Use the column's own
+        // travel time, independent of probe height and viewing direction.
+        double detached=train>0.?ease((age-feed-at(h+.48*(lcl-h)).time-10.)/203.):0.;
         // Condensation starts over an existing broad thermal. Keep its
         // footprint nearly fixed while the head ascends through the cap.
         // Detrainment occurs only after arrival at the inversion.
         double lateral=trapped*ease((age-crestAt+12.)/230.);
-        double radius=(r+2.15*std::sqrt(lcl-h))*(2.05+1.32*ease((age-wetAt)/(.89*feed)))
+        double radius=(r+2.15*std::sqrt(lcl-h))*(2.05+1.32*ease((age-wetAt)/(.89*(feed-train))))
                       *(1.+.145*remnant+.76*lateral);
         double bx,by,tx,ty;
         centre(env,lcl,age,wetAt,bx,by);
@@ -350,6 +390,8 @@ struct Pulse {
         c.shearX=float(tx-bx);c.shearY=float(ty-by);
         c.age=float((age-wetAt)/(crestAt+feed+evap-wetAt));
         c.water=float(clip(condensate/.00097)*(1.-remnant)*ease((age-wetAt)/30.)/(1.+.62*lateral));
+        c.water*=1.-(.91-.14*lateral)*detached;
+        c.age+=float((1.-c.age)*.84*detached);
         c.rain=c.rainDx=c.rainDy=0;
         if(env.showers&&c.depth>300.f&&c.water>.38f){
             // A diagnostic warm-rain closure for the deeper, longer-lived
@@ -474,7 +516,7 @@ struct World {
     double qx=0,qy=0,qz=0,qt=0;
     int ordinal=0,fieldSources=2;
     double heating=1.,moisture=0.;
-    Weather patternState{};
+    Weather patternState{},forcing{};
     // Clone the evolving state and its independent release sequences. Omit
     // fixed surface geometry, instantaneous cloud images and query caches.
     struct Checkpoint {
@@ -522,8 +564,21 @@ struct World {
         }
         double vapour=std::min(.00083,p.m/mass);
         double anomaly=p.H/(mass*cp);
-        a.organise(patternState);
+        a.organise(forcing);
         a.ascend(env,anomaly,env.q-.00000053*p.h+vapour);
+        if(ordinal&&!single){
+            // A catchment can sustain a train of parcels while its ground
+            // flux replenishes the inflow. Freeze the estimate at release
+            // for deterministic seek and debit that inflow in collect().
+            // Depends on the source and shear, never on cloud presence.
+            double heatingNow=ease((env.meanSensible-32.)/119.);
+            double shear=std::hypot(env.shiftX,env.shiftY);
+            double intact=(.13+.87*a.coherence)*(1.-.62*ease((shear-1.)/6.));
+            double depth=ease((a.peak-a.h-290.)/520.);
+            a.train=heatingNow*depth*intact*(.22+.78*ease((p.H-74000.)/46000.))*(335.+242.*ratio+212.*variate(id,53));
+            a.feed+=a.train;
+            p.supply=a.train;
+        }
         if(a.lcl&&a.liquid>0.)cloudPool.push_back(active.size());
         active.push_back(a);
         if(ordinal&&!single)rolls.depart(a,env,speed);
@@ -568,7 +623,7 @@ struct World {
         // A local packet never condenses or feeds the rolls. Always pay
         // its full heat/water cost, even when it will expire unseen.
         if(!keep)return;
-        a.organise(patternState);
+        a.organise(forcing);
         a.ascend(env,anomaly,env.q-.00000053*s.h+vapour);
         active.push_back(a);
     }
@@ -577,7 +632,8 @@ struct World {
         ordinal=w.ordinal;fieldSources=w.fieldSources;heating=w.heating;moisture=w.moisture;saves.clear();
         terrain=ground.z.data();fine=ground.crestWind.data();cover=ground.convectionCover.data();
         range=ground.region.get();regionalCover=ground.rangeCover.data();
-        env=Profile(w);sites.clear();active.clear();cloudPool.clear();near.clear();collectors.clear();
+        forcing=fronts::at(w,w.ordinal?-43200.-w.epoch:0.);
+        env=Profile(forcing);sites.clear();active.clear();cloudPool.clear();near.clear();collectors.clear();
         stores.clear();rolls.reset(w);high.clear();
         tick=-1380.;indexed=signsIndexed=rainIndexed=false;qx=rainX=1.e9;
         if(day==Single){
@@ -636,6 +692,47 @@ struct World {
         }else for(int i=0;i<230;++i) advance();
     }
 
+    // Ventilate the shallow air reservoirs on the same minute cadence
+    // as roll transport. Interpolate a section every donor width instead
+    // of evaluating the moving head at tens of thousands of field sites.
+    void marineExchange(){
+        struct Station{double y,normal,trigger,flush;};
+        constexpr int n=nx*6;
+        std::array<Station,n+1> line;
+        for(int i=0;i<=n;++i){
+            fronts::marine::Head head(forcing,(west+i/6.)*pitch,tick+30.-forcing.epoch);
+            double trigger=forcing.coverage*head.focus*ease(head.speed/7.);
+            // Roughly six minutes for a full-strength inflow to
+            // ventilate a donor. A weaker surge leaves more time to heat.
+            double flush=.15*forcing.coverage*head.arrest*(.64+.36*ease(head.speed/7.));
+            line[i]={head.y,head.ny,trigger,flush};
+        }
+        for(size_t k=0;k<stores.size();++k){
+            const auto& s=collectors[k];
+            if(s.marine)continue;
+            double r=std::clamp((s.x/pitch-west)*6.,0.,double(n));
+            int i=std::min(n-1,int(r));double q=r-i;
+            const auto& a=line[i];const auto& b=line[i+1];
+            double d=(s.y-(a.y+q*(b.y-a.y)))*(a.normal+q*(b.normal-a.normal));
+            if(d>1530.)continue;
+            auto& f=stores[k];
+            if(d<200.){
+                // Advect sensible and vapour anomalies out of the cold
+                // wake, retaining ground energy and the bulk flux budget.
+                double keep=1.-(a.flush+q*(b.flush-a.flush))*(1.-ease((d+890.)/1090.));
+                f.heat*=keep;f.water*=keep;
+                f.mixedHeat*=keep;f.mixedWater*=keep;
+            }
+            if(d> -230.){
+                // Favour hot donors entering the nose over the next few
+                // minutes. Convergence lowers the release threshold but
+                // only the stored heat can deliver a new thermal.
+                double pinch=sq(std::max(0.,1.-sq((d-650.)/880.)));
+                f.roll+=float(.65*pinch*(a.trigger+q*(b.trigger-a.trigger))*(1.-f.roll));
+            }
+        }
+    }
+
     void sunlightOnTerrain(Sun sun){
         // Coarse horizon interpolated in solar azimuth. Direct beam uses
         // the facet normal, diffuse sky remains when the beam is occulted.
@@ -643,7 +740,7 @@ struct World {
         int i=int(a)&7,j=(i+1)&7;
         double f=a-std::floor(a);
         double slope=sun.z/std::max(.001,std::hypot(double(sun.x),double(sun.y)));
-        double flux=sun.z<=0?0.:heating*1.36*std::exp(-.13/std::max(.03,double(sun.z)));
+        double flux=sun.z<=0?0.:forcing.heating*1.36*std::exp(-.13/std::max(.03,double(sun.z)));
         bool transport=int(tick)%60==0;
         if(transport)rolls.transport();
         for(size_t k=0;k<stores.size();k++){
@@ -654,6 +751,7 @@ struct World {
             u.incoming=float(s.absorptance*flux*(.22*sun.z+.78*up));
             if(transport)u.roll=rolls.at(s.x,s.y);
         }
+        if(transport&&forcing.pattern==fronts::SeaBreeze)marineExchange();
     }
 
     void shade(const Cloud& c,Sun sun){
@@ -684,12 +782,19 @@ struct World {
         size_t trigger=p.first;
         double intensity=-1.,mean=0.;
         for(size_t k=p.first;k<p.first+p.count;k++){
-            const auto& f=stores[k];const auto& s=collectors[k];
+            auto& f=stores[k];const auto& s=collectors[k];
+            if(p.supply>0.){
+                // Divert a share of recharging heat and vapour into the
+                // departing column. Do not reuse it for the next trigger.
+                double draw=std::min(.075,p.supply*.00375);
+                f.heat*=1.-draw;f.water*=1.-draw;
+            }
             double w=s.marine?-1.:f.heat*s.easeRelease*(1.+.88*f.roll);
             mean+=f.heat;
             if(w>intensity){intensity=w;trigger=k;}
         }
         p.H=mean/p.count;
+        p.supply=std::max(0.,p.supply-surfaceStep);
         p.delay-=surfaceStep;
         p.focus=stores[trigger].roll;
         p.threshold=p.limit*(1.22-.29*p.focus+.57*std::max(0.,-p.focus));
@@ -724,6 +829,8 @@ struct World {
         const double dt=cadence();
         Sun sun=sunlight(ordinal,tick+.5*dt);
         if(ordinal && sun.z<=0 && active.empty() && tick<0){tick+=dt;return;}
+        forcing=fronts::at(patternState,tick+.5*dt-patternState.epoch);
+        if(ordinal&&patternState.trend.active())env.force(forcing);
         if(ordinal)sunlightOnTerrain(sun);
         else for(auto& p:sites)p.shade=1.;
         if(sun.z>0){
@@ -731,7 +838,7 @@ struct World {
                 const auto& a=active[i];
                 Cloud c;
                 if(a.body(env,tick+.5*dt,c)){
-                    fronts::adjust(c,patternState,tick+.5*dt-patternState.epoch);
+                    fronts::adjust(c,forcing,tick+.5*dt-patternState.epoch,a.h);
                     shade(c,sun);
                 }
             }
@@ -739,17 +846,17 @@ struct World {
             // Include every elevated cell that could shadow the source
             // domain, including cells whose centre lies well outside it.
             double radius=.5*pitch*std::hypot(nx,ny)+2100.*std::hypot(sun.sx(),sun.sy());
-            aloft(day,ordinal,seed,speed,heading,moisture,tick+.5*dt,
+            aloft(day,ordinal,seed,speed,heading,forcing.moisture,tick+.5*dt,
                   .5*(west+east)*pitch+4800.*sun.sx(),
                   .5*(south+north)*pitch+4800.*sun.sy(),radius,high);
             for(auto& c:high)shade(c,sun);
             // Explicitly shade the stores under the same advancing sea-breeze
             // cumulus and rain shafts as the scene. A solid deck is already
             // represented by the reduced insolation in its weather recipe.
-            if(fronts::convectiveRain(patternState.pattern)||patternState.pattern==fronts::SeaBreeze||
-               patternState.pattern==fronts::Overgrowth){
+            if(fronts::convectiveRain(forcing.pattern)||forcing.pattern==fronts::SeaBreeze||
+               forcing.pattern==fronts::Overgrowth){
                 high.clear();
-                fronts::append(high,patternState,.5*(west+east)*pitch,.5*(south+north)*pitch,
+                fronts::append(high,forcing,.5*(west+east)*pitch,.5*(south+north)*pitch,
                                tick+.5*dt-patternState.epoch,.5*pitch*std::hypot(nx,ny));
                 for(const auto& c:high)shade(c,sun);
             }
@@ -790,9 +897,9 @@ struct World {
     }
     void sync(const Weather& w,const Land& land,double t,bool airOnly){
         if(day!=w.day||seed!=w.seed||heading!=w.from||speed!=w.speed||
-           patternState.pattern!=w.pattern||patternState.development!=w.development||
+           patternState.shearMS!=w.shearMS||patternState.cloudBaseMSL!=w.cloudBaseMSL||patternState.forcingKey()!=w.forcingKey()||
            patternState.temperatureBias!=w.temperatureBias||patternState.mixingDepth!=w.mixingDepth||
-           (w.pattern==fronts::SeaBreeze&&(patternState.epoch!=w.epoch||patternState.frontKm!=w.frontKm))||
+           (w.contrast>2.&&patternState.frontKm!=w.frontKm)||
            terrain!=land.z.data()||fine!=land.crestWind.data()||cover!=land.convectionCover.data()||
            range!=land.region.get()||regionalCover!=land.rangeCover.data()||
            ordinal!=w.ordinal||fieldSources!=w.fieldSources||heating!=w.heating||moisture!=w.moisture||
@@ -932,8 +1039,8 @@ struct World {
         }
         double before=v.z;
         for(auto j:near)active[j].contribute(env,x,y,z,height,t,v);
-        if(patternState.pattern==fronts::SeaBreeze)
-            v.z=before+(v.z-before)*fronts::landFraction(patternState,x,y,t-patternState.epoch);
+        if(patternState.contrast>2.)
+            v.z=before+(v.z-before)*fronts::landFraction(fronts::at(patternState,t-patternState.epoch),x,y,t-patternState.epoch,height);
     }
 };
 

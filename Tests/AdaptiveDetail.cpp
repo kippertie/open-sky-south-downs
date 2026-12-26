@@ -44,6 +44,24 @@ int main(){
         assert(a.scale>=b.scale && a.terrain>b.terrain && a.clouds>b.clouds);
         assert(a.shadow>b.shadow && a.softwareClouds>b.softwareClouds);
     }
+    // Metal adjusts on presented intervals, even when buffers overlap.
+    graphics::Delivery shown;
+    shown.presented(10.);shown.presented(0);shown.presented(10.05);
+    assert(shown.count==1&&std::abs(shown.period[0]-.05)<1.e-6);
+    c.reset(true,30);
+    for(int i=0;i<150;i++)c.delivered(1./30,55.);
+    assert(c.quality().level==0&&c.quality().range==1.f);
+    for(int i=0;i<100;i++){
+        float prev=c.quality().range;
+        c.delivered(.05,8.);
+        assert(std::abs(prev-c.quality().range)<.009f);
+    }
+    assert(c.quality().level==graphics::lastLevel&&std::abs(c.quality().range-.54f)<1.e-5f);
+    for(int i=0;i<1050;i++)c.delivered(1./30,12.);
+    assert(c.quality().level==0&&c.quality().range==1.f);
+    c.reset(false);
+    for(int i=0;i<120;i++)c.delivered(.05,60.);
+    assert(c.quality().level==0&&c.quality().range==1.f);
     flighttrace::Raster r;
     r.reset(9,9);
     r.line(-10,7.5,30,7.5,.75,1.5,0xff0000);

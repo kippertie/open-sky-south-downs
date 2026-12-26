@@ -331,7 +331,7 @@ namespace {
 // Optional day parameters exist on W1. Compare them whenever they are present.
 template<class T> auto sameDay(const T& a,const T& b,int)
     ->decltype(a.day==b.day){return a.day==b.day&&a.seed==b.seed&&a.epoch==b.epoch&&
-        a.ordinal==b.ordinal&&a.heating==b.heating&&a.moisture==b.moisture&&a.fieldSources==b.fieldSources;}
+        a.ordinal==b.ordinal&&a.forcingKey()==b.forcingKey()&&a.temperatureBias==b.temperatureBias&&a.mixingDepth==b.mixingDepth&&a.frontKm==b.frontKm&&a.shearMS==b.shearMS&&a.sunAnchor==b.sunAnchor&&a.cloudBaseMSL==b.cloudBaseMSL&&a.heating==b.heating&&a.moisture==b.moisture&&a.fieldSources==b.fieldSources;}
 template<class T> bool sameDay(const T&,const T&,...){return true;}
 }
 void Life::update(Mesh& out,const Land& land,const Weather& wind,const Flight& pilot,double,Scene* view) {

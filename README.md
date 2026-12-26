@@ -1,12 +1,24 @@
 # Open Sky · South Downs
 
-[Watch the film and download the simulator](https://store.kippertie.com/gliding/) · [Current and earlier Mac downloads](https://github.com/kippertie/open-sky-south-downs/releases/tag/v0.28) · [Licence](LICENSE) · [How to contribute](CONTRIBUTING.md)
+[Watch the film and download the simulator](https://store.kippertie.com/gliding/) · [Earlier Mac downloads](https://github.com/kippertie/open-sky-south-downs/releases/tag/v0.28) · [Licence](LICENSE) · [How to contribute](CONTRIBUTING.md)
 
 I’m John Marchant. I made this sim with AI because I wanted to fly the places I know. What interests me is deciding whether to stay on the ridge, go looking for a climb under a developing cloud, or start picking out a field.
 
+## Nimbus · 0.28.7 (build 2807)
+
+[**Download Open Sky 0.28.7 for Mac**](https://github.com/kippertie/open-sky-south-downs/releases/download/v0.28.7/South-Downs-Open-Sky-0.28.7.zip) · [Release notes](https://github.com/kippertie/open-sky-south-downs/releases/tag/v0.28.7) · [Weather and controls](Weather.md)
+
+Quit Open Sky and drag **South Downs Open Sky.app** from the expanded download into Applications. Move your older copy aside first if you want to keep it. The app includes the scenery and has a local signature. Apple has not notarised it. See the [installation guide](https://store.kippertie.com/gliding/) for details.
+
+Try **Flight → Cloud flights → Sea-breeze front**. Press **Return** to fly along the line of lower clouds. Press **W** and choose **Find front** to see where the air is rising. Drag the time chart to watch the clouds change. **Apply weather** keeps your position and track.
+
+- In the weather visualiser, drag the panel headings and corners to move and resize them. The app remembers the layout. **Haze on** clears the distance haze in this view only.
+- Press **Y** for Display. High uses Fine clouds. Switch off **Nimbus clouds** to compare the 0.28.1 clouds in the same view.
+- Use **A/Z** for flaps, **S/X** for trim, **D/C** for airbrakes and **Option + left/right arrow** for rudder. Backtick cycles zoom. Press **H** for the full keyboard guide.
+
 ## What’s covered
 
-Open Sky 0.28 is a single-player sim for Apple silicon Macs running macOS 13 or later. It concentrates on the South Downs and the route north to Lasham. Fly an 18 m flapped glider with an electric sustainer, take an aerotow or start in the air, and try different seasons, winds and cloud conditions. Press **H** for controls and **Y** for detail settings.
+Open Sky 0.28.7 is a single-player sim for Apple silicon Macs running macOS 13 or later. It concentrates on the South Downs and the route north to Lasham. Fly an 18 m flapped glider with an electric sustainer, take an aerotow or start in the air, and try different seasons, winds and cloud conditions. Press **H** for controls and **Y** for detail settings.
 
 There’s plenty I’ve left out. You won’t find a fleet of selectable gliders, winch launches, online multiplayer or worldwide scenery. Weather and traffic are simulated. Some places have had a lot more attention than others. The cockpit is inspired by a LAK-17B FES and the flight model is experimental. Neither the handling nor the instruments reproduce a particular aircraft exactly.
 
@@ -14,22 +26,22 @@ For recreation only. Don’t use this for flight training, navigation, flight pl
 
 ## Build on a Mac
 
-Install Apple’s Command Line Tools and Python 3. Download the [original 0.28 Mac ZIP](https://github.com/kippertie/open-sky-south-downs/releases/download/v0.28/South-Downs-Open-Sky-0.28.zip) and leave it in Downloads. It supplies the scenery, models and guides. The build compiles the simulator locally and uses the shaders in this checkout. It checks the ZIP before reading the resources. No Git LFS or private workspace is needed.
+Install Apple’s Command Line Tools and Python 3. Download the [0.28.7 Mac ZIP](https://github.com/kippertie/open-sky-south-downs/releases/download/v0.28.7/South-Downs-Open-Sky-0.28.7.zip) and leave it in Downloads. It supplies the scenery, models and guides. The build compiles the simulator locally and uses the shaders in this checkout. It checks the ZIP before reading the resources. No Git LFS or private workspace is needed.
 
 ```sh
 git clone https://github.com/kippertie/open-sky-south-downs.git
 cd open-sky-south-downs
 make -j3 app
-open "build/Open Sky.app"
+open "build/South Downs Open Sky.app"
 ```
 
-If Safari has expanded the ZIP, or you already have the app, point the build at the original 0.28 application instead. For example, with the app in Applications, run the following to build and test.
+If Safari has expanded the ZIP, or you already have the app, point the build at the installed application instead. For example, with the app in Applications, run the following to build and test.
 
 ```sh
 SKY_RESOURCES="/Applications/South Downs Open Sky.app" make -j3 test
 ```
 
-You can also set `SKY_RESOURCES` to the full path of the ZIP. The default build is signed locally. The original app is left untouched. The tests cover launch dynamics, walking and trotting, runner movement and automatic detail. They don’t measure sustained frame rates.
+You can also set `SKY_RESOURCES` to the full path of a published 0.28, 0.28.1 or 0.28.7 ZIP. The [cloud tools](Bake/) regenerate the lighting volumes and turbulence field in `build/`. The default build is signed locally. The original app is left untouched. The tests cover launch dynamics, walking and trotting, runner movement automatic detail, terrain, the glider model and woodland. Run `make starts weatherlayout keys cloudbase haze` after building to check the new flight starts, layout, controls and atmosphere. They don’t measure sustained frame rates.
 
 ### Where to start
 

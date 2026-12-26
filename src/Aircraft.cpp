@@ -1049,7 +1049,7 @@ struct FixedParts {
             indices.push_back(slots[k]-1);
         }
     }
-    void draw(Builder& b,Mesh& shaded,const FlightPortrait* head) const{
+    void draw(Builder& b,Mesh& shaded,const FlightPortrait* head,cockpit::HandRanges* layout) const{
         shaded.resize(local.size());
         for(size_t i=0;i<local.size();++i){
             // No retained triangles depend on the standard head's vertices.
@@ -1074,8 +1074,17 @@ struct FixedParts {
         auto emit=[&](size_t first,size_t last){
             for(size_t i=first;i<last;++i)b.m.push_back(shaded[indices[i]]);
         };
-        if(!head){emit(0,indices.size());return;}
-        emit(0,neckStart);emit(neckEnd,headStart);emit(headEnd,indices.size());
+        // Preserve exact transformed vertices and original triangle order in
+        // both eye and light passes. Keep the software/export stream expanded.
+        bool compact=layout&&layout->indexExterior;
+        if(compact){
+            layout->exterior={b.m.size(),shaded.size(),bool(head)};
+            b.m.insert(b.m.end(),shaded.begin(),shaded.end());
+            if(!head)return;
+        }else{
+            if(!head){emit(0,indices.size());return;}
+            emit(0,neckStart);emit(neckEnd,headStart);emit(headEnd,indices.size());
+        }
 
         // Aim into the coming turn and occasionally scan across the
         // horizon. The neck carries the movement, the collar stays seated.
@@ -1101,7 +1110,10 @@ struct FixedParts {
             n=n+(rotate(n)-n)*a;
             shaded[i]={rgb(b.world(p-b.eye)),rgb(b.world(n)),v.uv,2.0625f};
         }
-        for(auto i:head->order)b.m.push_back(shaded[i]);
+        if(compact){
+            b.m.insert(b.m.end(),shaded.begin(),shaded.end());
+            layout->exterior.count+=shaded.size();
+        }else for(auto i:head->order)b.m.push_back(shaded[i]);
     }
 };
 const FixedParts& fixedParts(){
@@ -1109,6 +1121,18 @@ const FixedParts& fixedParts(){
     return parts;
 }
  } // namespace
+
+std::vector<uint32_t> exteriorOrder(const FlightPortrait* head){
+    auto& cache=fixedParts();
+    auto& src=cache.indices;
+    if(!head)return src;
+    std::vector<uint32_t> order;
+    order.reserve(src.size()+head->order.size());
+    auto emit=[&](size_t a,size_t b){order.insert(order.end(),src.begin()+a,src.begin()+b);};
+    emit(0,cache.neckStart);emit(cache.neckEnd,cache.headStart);emit(cache.headEnd,src.size());
+    for(auto k:head->order)order.push_back(uint32_t(cache.local.size()+k));
+    return order;
+}
 
 void cockpitRotor(Mesh& m,const Flight& f,Axis eye,soaring::Sun sun){
     Builder b(m,f,eye,0,sun);
@@ -1137,7 +1161,7 @@ void drawAircraft(Mesh& m,const Flight& f,Axis eyeBody,bool wingsOnly,int diagno
     wings(b,wingsOnly);
     if(wingsOnly)return;
     empennage(b);
-    fixedParts().draw(b,scratch,portrait&&portrait->available()&&diagnostics==0?portrait:nullptr);
+    fixedParts().draw(b,scratch,portrait&&portrait->available()&&diagnostics==0?portrait:nullptr,hands);
     blades(b);
     coupling::covers(b);
     landingGear(b);
