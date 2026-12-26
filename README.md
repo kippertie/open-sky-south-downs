@@ -4,7 +4,7 @@
 
 I’m John Marchant. I made this sim with AI because I wanted to fly the places I know. What interests me is deciding whether to stay on the ridge, go looking for a climb under a developing cloud, or start picking out a field.
 
-## Nimbus · 0.28.7 (build 2807)
+## Open Sky 0.28.7 (build 2807)
 
 [**Download Open Sky 0.28.7 for Mac**](https://github.com/kippertie/open-sky-south-downs/releases/download/v0.28.7/South-Downs-Open-Sky-0.28.7.zip) · [Release notes](https://github.com/kippertie/open-sky-south-downs/releases/tag/v0.28.7) · [Weather and controls](Weather.md)
 
@@ -13,7 +13,7 @@ Quit Open Sky and drag **South Downs Open Sky.app** from the expanded download i
 Try **Flight → Cloud flights → Sea-breeze front**. Press **Return** to fly along the line of lower clouds. Press **W** and choose **Find front** to see where the air is rising. Drag the time chart to watch the clouds change. **Apply weather** keeps your position and track.
 
 - In the weather visualiser, drag the panel headings and corners to move and resize them. The app remembers the layout. **Haze on** clears the distance haze in this view only.
-- Press **Y** for Display. High uses Fine clouds. Switch off **Nimbus clouds** to compare the 0.28.1 clouds in the same view.
+- Press **Y** for Display. High uses Fine clouds. Use the cloud switch to compare the current clouds with those from 0.28.1 in the same view.
 - Use **A/Z** for flaps, **S/X** for trim, **D/C** for airbrakes and **Option + left/right arrow** for rudder. Backtick cycles zoom. Press **H** for the full keyboard guide.
 
 ## What’s covered

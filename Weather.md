@@ -1,4 +1,4 @@
-# Weather & flight setup · Nimbus 2807
+# Weather & flight setup · Open Sky 0.28.7 (build 2807)
 
 Press **W** in flight or while paused. On **Sky**, choose a starting point and adjust the wind, shear and cloud base. Shear is the wind change over 1,500 m. Auto base lets humidity set the condensation level. A manual target adjusts the water available to rising parcels. Moisture on **Air** still affects the chance of precipitation and deeper cloud. A target above the working height can leave a blue sky.
 
