@@ -1,0 +1,37 @@
+Open Sky Atlas regional birds
+
+Contains OS data © Crown copyright and database right 2026.
+OS OpenMap – Local and OS Terrain 50, Open Government Licence v3.0.
+https://www.ordnancesurvey.co.uk/products/os-open-map-local
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Species distributions and seasonal weighting use coarse occurrence
+summaries from open datasets accessed through GBIF on 29 December 2026.
+Open Sky Atlas combines the source totals into broad regional and
+monthly weights. The bird models, habitat placements and appearances
+are original synthetic content. Coordinates and observation identities
+from the source records are absent from the distribution file.
+
+CC0 1.0 Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Royal Society for the Protection of Birds, RSPB Annual Reserve Avian
+Monitoring, https://doi.org/10.15468/ssn1l9
+Royal Society for the Protection of Birds, RSPB Species records,
+https://doi.org/10.15468/q3bfgz
+The Woodland Trust, Woodland Trust Dartmoor Bird Records 2018–2025,
+https://doi.org/10.15468/v88f8x
+National Trust, National Trust Species Records,
+https://doi.org/10.15468/opc6g1
+
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Flanders Marine Institute, European Seabirds At Sea (ESAS),
+https://doi.org/10.14284/601
+National Trust for Scotland, National Trust for Scotland Species Records,
+https://doi.org/10.15468/a5y1cz
+Scottish Wildlife Trust, Commissioned surveys and staff surveys and
+reports for Scottish Wildlife Trust reserves – Verified data,
+https://doi.org/10.15468/a6snhl

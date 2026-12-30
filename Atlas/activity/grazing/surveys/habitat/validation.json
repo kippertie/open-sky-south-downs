@@ -1,0 +1,115 @@
+{
+  "blocks": 7872,
+  "compressed_bytes": 111582724,
+  "uncompressed_bytes": 1968000000,
+  "payload_sha256": "85a74faabe9e920f52d11fddb684b1be2b985e955dcfe7c6fa0c166e6a20332e",
+  "crs": "EPSG:27700",
+  "tile_size": [
+    500,
+    500
+  ],
+  "sample_spacing_m": 12,
+  "first_row": "south",
+  "pixels_by_code": {
+    "0": 1055849,
+    "1": 142257184,
+    "2": 110489503,
+    "3": 104325247,
+    "4": 34075135,
+    "5": 42551,
+    "6": 195154513,
+    "7": 618992949,
+    "8": 761607069
+  },
+  "tiles_with_code": {
+    "0": 4282,
+    "1": 6428,
+    "2": 6208,
+    "3": 4876,
+    "4": 4944,
+    "5": 226,
+    "6": 4125,
+    "7": 7101,
+    "8": 7872
+  },
+  "sample_landmarks": {
+    "Lasham runway": {
+      "easting": 467678.68,
+      "northing": 143530.08,
+      "code": 8,
+      "block": "466000_139800.bin"
+    },
+    "Hampstead Heath park": {
+      "easting": 527092.58,
+      "northing": 186158.85,
+      "code": 8,
+      "block": "526000_181800.bin"
+    },
+    "Loch Lomond water": {
+      "easting": 237156.01,
+      "northing": 695012.85,
+      "code": 8,
+      "block": "232000_691800.bin"
+    },
+    "Brecon upland grass": {
+      "easting": 301259.54,
+      "northing": 221579.28,
+      "code": 2,
+      "block": "298000_217800.bin"
+    },
+    "Dartmoor heath": {
+      "easting": 261105.87,
+      "northing": 77091.07,
+      "code": 2,
+      "block": "256000_73800.bin"
+    },
+    "Norfolk cropland": {
+      "easting": 623615.78,
+      "northing": 320738.19,
+      "code": 7,
+      "block": "622000_319800.bin"
+    },
+    "Snowdon summit": {
+      "easting": 260999.45,
+      "northing": 354322.0,
+      "code": 8,
+      "block": "256000_349800.bin"
+    },
+    "Isle of Wight inland": {
+      "easting": 443157.76,
+      "northing": 82766.99,
+      "code": 7,
+      "block": "442000_79800.bin"
+    },
+    "Chale Bay water": {
+      "easting": 442613.7,
+      "northing": 80093.6,
+      "code": 8,
+      "block": "442000_79800.bin"
+    },
+    "London Docklands": {
+      "easting": 537592.14,
+      "northing": 180089.56,
+      "code": 8,
+      "block": "532000_175800.bin"
+    },
+    "Mapped Hampshire horse paddock": {
+      "easting": 465584.7,
+      "northing": 106463.0,
+      "code": 5,
+      "block": "460000_103800.bin"
+    },
+    "Mapped Shropshire horse paddock": {
+      "easting": 334463.3,
+      "northing": 332086.0,
+      "code": 5,
+      "block": "334000_331800.bin"
+    },
+    "Mapped Cumbria horse paddock": {
+      "easting": 358837.2,
+      "northing": 478566.0,
+      "code": 5,
+      "block": "358000_475800.bin"
+    }
+  }
+}

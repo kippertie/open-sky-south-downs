@@ -1,0 +1,175 @@
+{
+  "Chiltern Park": {
+    "name": "Former Chiltern Park Aerodrome",
+    "retain_directory_position": true,
+    "site_type": "historical",
+    "note": "Club publication records a 2021 closure. The directory position is preserved as a historical seed.",
+    "references": ["https://bookergliding.org.uk/wp-content/uploads/2021/09/2021-09-10-website-info-for-customers.pdf#page=1"]
+  },
+  "Cross Hayes": {
+    "name": "Former Cross Hayes Gliding Field",
+    "bng": [412400, 321800],
+    "alternate_bng": [412000, 321800],
+    "site_type": "historical",
+    "references": [
+      "https://esfc.club/about/",
+      "https://www.watsonlv.net/pdf/LR128airfields.pdf#page=8",
+      "https://www.laasdata.com/uploads/The-LAAS-British-Isles-Airfield-Guide.pdf#page=21"
+    ],
+    "note": "Historical map research and an airfield inventory identify the former gliding field. Their 100 metre grid references differ by 400 metres. Nearby mapped hangars are preserved as local context."
+  },
+  "Dunstable": {
+    "facility_uid": "w316209559",
+    "facility_name": "London Gliding Club clubhouse and hangar",
+    "facility_bng": [500112, 220210],
+    "references": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1236160",
+      "https://www.londonglidingclub.co.uk/about-us/our-airfield"
+    ],
+    "note": "Historic England identifies a combined hangar and clubhouse at its published grid reference. The club describes an open grass field with no clearly defined permanent runway."
+  },
+  "Feshiebridge": {
+    "facilities": [{
+      "uid": "w248877903",
+      "name": "Cairngorm Gliding Club combined facility candidate",
+      "role": "candidate_clubhouse",
+      "evidence": "Detached OSM footprint matches Highland Council description of a combined clubhouse and hangar",
+      "confidence": 0.76,
+      "height_tags": {"building:levels": "1"}
+    }],
+    "references": [
+      "https://www.highland.gov.uk/download/meetings/id/74261/Item%25208.1%2520-%2520Applicant%253A%2520Cairngorm%2520Gliding%2520Club%2520%2528HLB09118%2529#page=3",
+      "https://www.gliding.org/clubhistory"
+    ],
+    "note": "The club documents one grass field and trailer parking. A Highland licensing report describes a combined hangar and clubhouse. The built-use match is derived from the largest detached mapped site footprint."
+  },
+  "Kirton In Lindsey": {
+    "name": "Trent Valley Gliding Club, Kirton in Lindsey",
+    "retain_directory_position": true,
+    "facilities": [{
+      "bng": [494415, 397505],
+      "name": "Former RAF Kirton in Lindsey Control Tower",
+      "role": "control_tower",
+      "height_tags": {"roof:shape": "flat", "building:material": "concrete", "building:levels": "2"}
+    }],
+    "references": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1422114",
+      "https://m.northlincs.gov.uk/planningreports/HEDPD2014/Examination/EXAM68_Montagu_Evans_Planning_Commentary_RAF_Kirton.pdf#page=7",
+      "https://tvgc.org.uk/contact/"
+    ],
+    "note": "Published club and planning information identify the former RAF field. The permanent strip shape is unresolved. Historic England supplies the former control tower position and building description."
+  },
+  "Latrigg": {
+    "name": "Latrigg visiting gliding site",
+    "retain_directory_position": true,
+    "site_type": "open_ground",
+    "references": ["https://bga-sg-uploads.s3.amazonaws.com/uploads/2021/01/Volume-63-No-4-August-September-2012.pdf#page=36"],
+    "note": "The BGA journal documents an expedition using the open ground at Latrigg. No fixed built strip appears in the local mapping."
+  },
+  "Lasham": {
+    "facilities": [{
+      "uid": "os-building:7ABB89C9-1C08-4C0E-A505-099A88618701",
+      "bng": [467769, 143802],
+      "name": "Lasham Gliding Society Clubhouse",
+      "role": "clubhouse",
+      "evidence": "OS surveyed footprint of the documented clubhouse and cafe",
+      "confidence": 0.94,
+      "height_tags": {"building:levels": "1"},
+      "components": ["w152136286", "w152136293"]
+    }],
+    "references": [
+      "https://www.lashamgliding.com/blogs/news/welcome-back-to-our-refurbished-clubhouse",
+      "https://www.lashamgliding.com/pages/accessibility-and-inclusion",
+      "https://www.eha.camra.org.uk/viewnode.php?id=14850",
+      "https://www.ukpostcodecheck.com/address/09aa440e/lasham-gliding-society-ltd_the-avenue_lasham-airfield_lasham_alton_gu34-5ss"
+    ],
+    "note": "The club describes the reopened and extended clubhouse on one level. The surveyed OS footprint includes the attached OSM restaurant and clubhouse wing outlines."
+  },
+  "Long Marston": {
+    "name": "Former Long Marston Airfield",
+    "retain_directory_position": true,
+    "site_type": "historical",
+    "references": [
+      "https://timetrail.warwickshire.gov.uk/detail.aspx?monuid=WA8029",
+      "https://www.southwarwickshire.org.uk/doc/213218/name/Employment%20Land%20Study%20Existing%20Sites%20Pro%20forma%20Appendix%202.pdf#page=9"
+    ],
+    "note": "Local planning records identify the former airfield and ongoing redevelopment. Current mapped strip and aviation building evidence is unresolved."
+  },
+  "Portmoak": {
+    "facilities": [
+      {
+        "uid": "w348329359",
+        "name": "Scottish Gliding Centre linear hangar",
+        "role": "hangar",
+        "evidence": "Paired narrow footprint matches club description of two linear hangars",
+        "confidence": 0.87
+      },
+      {
+        "uid": "w348329361",
+        "name": "Scottish Gliding Centre linear hangar",
+        "role": "hangar",
+        "evidence": "Paired narrow footprint matches club description of two linear hangars",
+        "confidence": 0.87
+      }
+    ],
+    "references": ["https://pilots.scottishglidingcentre.co.uk/airfieldmanual/3._portmoak_airfield_and_facilities"],
+    "note": "The two narrow detached aviation footprints match the club's two linear hangars. Club documentation also identifies glider and trailer parking without a surveyed parking outline."
+  },
+  "Rougham": {
+    "name": "Former Rougham Airfield",
+    "bng": [589100, 264100],
+    "site_type": "historical",
+    "facilities": [{
+      "bng": [589211, 264168],
+      "name": "Rougham Control Tower",
+      "role": "control_tower",
+      "height_tags": {"roof:shape": "flat", "roof:material": "asphalt", "building:material": "brick"}
+    }],
+    "references": [
+      "https://heritage.suffolk.gov.uk/Monument/MSF22877",
+      "https://historicengland.org.uk/listing/the-list/list-entry/1392860",
+      "https://www.westsuffolk.gov.uk/Council/Consultations/draft-masterplan-consultation-policy-ap3-land-north-of-rougham-tower-avenue-former-rougham-airfield-bury-st-edmunds.cfm"
+    ],
+    "note": "The Suffolk Historic Environment Record locates the former airfield. Historic England locates the surviving control tower. The incoming directory position is roughly 23 km away."
+  },
+  "Spilsby": {
+    "name": "Former RAF Spilsby",
+    "bng": [544617, 365140],
+    "site_type": "historical",
+    "references": ["https://historicengland.org.uk/listing/heritage-gateway/results/record/17f08a91-7b22-4f3c-8093-93784a5ce26b/MLI88704"],
+    "note": "The county heritage record places the former airfield near Great Steeping, about 4.9 km from the incoming directory point."
+  },
+  "Waldershare Park": {
+    "name": "Waldershare Park",
+    "bng": [629236, 146994],
+    "centreline_lonlat": [
+      [1.274444444444, 51.1725],
+      [1.281666666667, 51.179722222222]
+    ],
+    "surface": "grass",
+    "width_m": 90,
+    "references": [
+      "https://docs.planning.org.uk/20250626/86/SY5SOPFZN4800/w9dbxlgb1q8fg8tt.pdf#page=32",
+      "https://www.abct.org.uk/airfields/waldershare-park/"
+    ],
+    "note": "Public planning appendix published in 2025 gives two approximate strip endpoints and width. These are retained as documentary geometry."
+  },
+  "Winthorpe": {
+    "name": "Former RAF Winthorpe",
+    "bng": [482500, 356500],
+    "site_type": "historical",
+    "references": [
+      "https://www.winthorpewithlangford-pc.gov.uk/the-history-of-winthorpe-airfield",
+      "https://www.ukairfields.org.uk/uploads/7/0/8/5/7085670/aviation_in_notts.pdf#page=19",
+      "https://www.abct.org.uk/airfields/winthorpe/"
+    ],
+    "note": "The former RAF airfield and later gliding club are independently documented. The mapped strip remains are flagged disused."
+  },
+  "Wythop Hall Farm": {
+    "name": "Wythop Hall temporary gliding site",
+    "retain_directory_position": true,
+    "site_type": "open_ground",
+    "references": ["https://tca-charter.de/FI-Info/Monaco/Routes/TCC305A_NOTAM.pdf#page=89"],
+    "note": "An archived 2021 bulletin documents temporary gliding under the Wythop Hall site name. No surveyed permanent operating geometry was identified."
+  }
+}

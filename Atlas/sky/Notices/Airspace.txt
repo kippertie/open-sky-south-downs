@@ -1,0 +1,65 @@
+Open Sky Atlas   /   UK airspace
+
+For recreational simulation only. Never use the map for flight planning,
+navigation, training, airspace clearance or decisions in a real aircraft.
+
+First use and renewal
+
+Choose Flight → Airspace map and select Download & open map. Atlas requests
+one full UK AIP dataset directly from NATS. You can also choose Airspace
+in the task planner. No account in Atlas, other app or file conversion is
+needed. An internet connection is required for the download.
+
+Your Mac’s clock selects the current 28-day AIRAC cycle in UTC. Check the
+dates shown on the right of the map. Editions published early are not used
+before their start. Atlas verifies the archive, full edition name, SHA-256,
+time slices, geometry and basic coverage before accepting a replacement.
+
+Atlas caches the downloaded file on your Mac for offline viewing. It is
+stored in ~/Library/Caches/OpenSkyAtlas and macOS may clear it. Choose
+Flight → UK airspace data to download it again or remove the local copy.
+At the next cycle, load the new edition from the map. If no verified current
+edition is available, the layer stays off. An empty display gives no
+indication that a location is clear.
+
+Reading the display
+
+Blue shows control areas, control zones and terminal areas. Red shows
+danger, restricted and prohibited areas. Amber marks aerodrome traffic
+zones. Violet marks transponder and radio mandatory zones. Some overlap.
+The presence of a zone does not determine its activation or legal status.
+
+Select a height or choose all heights. Click the map or the profile to
+list matching layers from the lowest base upwards. With a task set, the
+profile follows the route. Otherwise it runs west to east. The full-height
+profile clips at 24,000 ft. Read the pin for the published upper limit.
+Enable the N1 overlay for the layers at the glider’s simulated height.
+The four tick boxes filter the planning map. The N1 shows all four groups.
+
+Altitude limits are in feet above mean sea level (MSL), feet above ground
+(AGL), surface (SFC) or flight levels (FL). Flight levels use nominal feet,
+without a pressure correction. In a height slice, a lower limit is included
+and an upper limit excluded. Outlines for AGL tops over open sea use
+simulated sea level. Over land and around coasts, AGL outlines can include
+more area than the height slice. Use the pin and section to see the limits
+at the simulated ground height. The display draws circles and coastlines
+from the published geometry on the simulator’s local grid.
+
+Limits of this view
+
+The map shows selected AIP baseline layers. It does not show NOTAMs, live
+activations, special permissions, local agreements, temporary changes,
+MATZ, general activity sites, all military areas, drone-only restrictions
+or airspace outside the published coverage. Conditional areas can appear
+even when inactive. The map is neither a complete chart nor an official
+NATS product.
+
+Source and terms
+
+UK AIS, NATS (Services) Limited. UK ICAO AIP digital dataset, AIXM 5.1.
+Atlas contains the reader and draws the overlay locally. No downloaded
+AIP, original chart or preselected sample is distributed with the app.
+Keep the file private. The pilot’s use is subject to the publisher’s terms.
+
+https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/
+https://nats-uk.ead-it.com/cms-nats/opencms/en/agb/

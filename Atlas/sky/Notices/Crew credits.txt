@@ -1,0 +1,14 @@
+Ground crew and pilot
+
+The six fictional adult characters use models and textures generated for this simulator with Meshy (https://www.meshy.ai/). The production assets are reduced, re-rigged, posed and relit locally. The app uses a shared colour atlas and baked mesh data. No online service runs during flight.
+
+The external pilot has a separate fictional head and collar generated in Meshy from a text description. The model was reduced and fitted to the seat and canopy in Blender, with an ambient occlusion bake and a separate 1024 × 1024 texture. The sunglasses and hat are part of that model.
+
+Hands, posed grips and the smaller face models use the MakeHuman hm08 base and adult macro targets.
+Base mesh copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+MakeHuman data are provided under CC0 1.0 Universal.
+https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md
+https://creativecommons.org/publicdomain/zero/1.0/
+Source object makehuman/data/3dobjs/base.obj (Git blob d26635e9326e3cca30778fd7b9c00062b03cce09).
+
+The MakeHuman credit applies to those source parts only. The flying pilot's arms and hands have separate credits.

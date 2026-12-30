@@ -1,0 +1,145 @@
+OPEN SKY ATLAS    /    FLYING NOTES
+0.28.7    ·    Build 280713
+Open Sky · South Downs by John Marchant
+https://store.kippertie.com/gliding/
+
+Choose your aircraft
+
+Open Flight → Aircraft… and select the LAK-17B FES or the Grob G 109 B.
+Changing a selection in the window leaves your track in place. Confirming
+a new flight replaces it. Save any track you want to keep first.
+
+For a first G-CHIG flight, choose Lasham with a warm engine, Light westerly
+and either seating option. Use aircraft starts the simulation paused.
+Press Return and hold ] to advance the throttle. Keep the controls centred
+for help on the runway and early climb. Moving the stick or pedals hands
+control to you. F cycles the assistance level, including manual flight.
+
+For a cold start, press K to start the engine and Shift B to release the
+parking brake. The other two starts use the current airborne release.
+One begins under power, the other in a glide with the propeller feathered.
+
+    ] or A          Increase power
+    [ or Z          Reduce power
+    E               Show or hide the engine panel
+    K               Stop and feather, or restart in climb pitch
+    Backslash       Request climb or cruise pitch outside map focus
+    G               Hold the wheel brakes on G-CHIG
+    Shift B         Toggle the parking brake
+    B               Operate the airbrakes
+
+Drag the throttle in the engine panel or scroll to adjust it. Hold Shift
+to make smaller adjustments. The four numbered controls operate ignition,
+starter, carburettor heat and parking brake. The simulator checks engine
+and flight conditions before accepting a change of propeller pitch.
+
+Fuel and seat load affect the handling. The gear stays down. The Grob's
+flight computer estimates range in a glide with the propeller feathered.
+The controls, instruments, power system and assisted take-off are a
+simulation for recreation. Never use this model for training, performance
+calculations or navigation.
+
+Start on a ridge
+
+Open Flight → Flight setup… and choose Launch. Set Launch type to
+Airborne release. Open Start point and look for the Soaring entries.
+Choose a ridge or coast to load a starting altitude and heading. Adjust
+either if you wish, then choose Start paused. Press Return to fly.
+
+These 22 starts include Challock, the Cotswold Edge, Talgarth, Denbigh,
+the Nefyn run, Old Harry Rocks, Corfe Castle, Lyme Bay and the south of
+the Isle of Wight. The weather stays under your control. A starting view
+does not guarantee lift. Check the wind direction, cloud and terrain
+before releasing the pause. Starting a new flight clears the current track.
+
+Take a tour
+
+Choose Flight → Ridges and coasts tour to see the same 22 starting
+locations with a seasonal lighting choice for each view. The Britain
+scenery tour has 16 more views, beginning at the Needles lighthouse.
+Both return to your paused flight.
+
+The Low-level scenery tour visits 76 positions. Look for paths through
+crops, small breaks in hedges, trampled shoulders, wildflowers, gate posts,
+and water beneath the trees. Views 11 and 12 show the same place in May
+and September. The next ten alternate between the South Downs and the
+countryside flown from Lasham.
+
+During a tour, Space holds or resumes the view. The left and right arrow
+keys change stops. M holds the midpoint of the moving camera and Esc
+returns to the flight. Each view is drawn by the simulator.
+
+Load the current UK airspace
+
+Choose Flight → Airspace map… and select Download & open map. Atlas
+gets the current 28-day UK AIP edition directly from NATS. This step
+needs internet access. Once downloaded, the file works offline while
+it is in date. Use Flight → UK airspace data… to renew or remove it.
+If the current edition is unavailable, the airspace layer stays off.
+
+Check the dates on the map. Click a location or a point on the route
+profile to see the layers at that point. The N1 option shows airspace at
+the height of the simulated glider. In Task planner, choose Airspace to
+see the same data over your route. See Help → UK airspace notes.
+
+The display is a selection of baseline layers. It omits live activation,
+temporary changes, NOTAMs, some military areas and exemptions. Flight
+levels are nominal. A blank display gives no assurance of clear airspace.
+For recreational simulation only. Never use for real flight planning,
+navigation, training or clearance.
+
+Fly from Lasham
+
+Choose Flight → Lasham · Local aerotow to launch from the airfield.
+For a longer flight, open Flight → Task planner… and choose Routes &
+scenery. Hampshire local is a short loop past Popham and Whitchurch.
+Wiltshire and the Cotswolds reaches the western escarpment via the Vale
+of Pewsey. Lincolnshire via Oxford is about 434 km.
+
+Choose New flight at start and Replace flight to begin 2,500 ft above
+the first task point. To keep your present flight, leave the box unticked
+and choose Set task. Undo changes restores the previous route while the
+planner is open. The task suggestions are for exploring the scenery.
+They can intersect airspace and cross open water.
+
+The planner offers nine Lasham circuits and 22 scenic routes. These are
+separate from the airborne starts in Flight setup. For a start of your
+own, clear the draft task, search for a place or airfield, pick the first
+point and tick New flight at start. Drag to pan, scroll to zoom and
+Option-click to set a position. Try the weather layers on a longer task.
+
+Life below the wing
+
+Try a low circuit at Lasham and look along the edge of the airfield.
+Compare a main road with the lanes running through the fields. Watch
+the road at Nefyn, look out for steam on the mountain railway or take
+the coastal route along the Isle of Wight. In the hills look for walkers,
+riders and grazing animals. The moving groups are small at soaring height.
+
+The date, local conditions, type of route and surrounding landscape
+influence which activities appear. The traffic estimates do not describe
+live movements. Vehicles can overlap, particularly at junctions. The
+aircraft, bird flocks, boats and sports fixtures are simulated. They do
+not identify actual aircraft, people or events. The graphics settings
+and viewing distance affect how many models you can see.
+
+Scenery and storage
+
+Keep the app together on a fast SSD. Detail streams as you fly. Allow
+trees and surface textures to settle after a sudden move. The original
+South Downs landscape retains its specialist detail. Atlas adds close
+scenery across mainland Great Britain and the Isle of Wight. Some nearby
+islands appear where the survey extends beyond the coast. The coverage
+does not include Northern Ireland or every offshore island.
+
+Seasonal imagery is a composite. The simulator combines measured colour,
+heights and mapped features with generated surface detail. A one-metre
+texture sample does not imply a one-metre photograph or a survey of
+every object. Height coverage varies. The finest surveys favour areas
+visible in soaring conditions, popular routes, ridges and gliding sites.
+Higher views use a different level of detail from the close landscape.
+
+Household divisions, wall finishes, gardens, wear on paths, crops,
+vegetation, traffic and landmark geometry include estimates. Real
+conditions and individual buildings can differ. See Data licences in
+About Open Sky Atlas, and Rights of way.txt for council credits.

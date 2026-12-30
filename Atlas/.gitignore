@@ -1,0 +1,9 @@
+/sky/build/
+/sky/Data/PlannerRelief.png
+/sky/Data/Tourer.jpg
+/sky/Data/Sailplane.jpg
+/cache/
+/pack/
+/layers/
+/update/
+*.pyc

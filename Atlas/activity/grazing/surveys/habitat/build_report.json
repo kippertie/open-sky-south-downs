@@ -1,0 +1,527 @@
+{
+  "blocks": 7872,
+  "crs": "EPSG:27700",
+  "pixel_metres": 12,
+  "rows": "south-first",
+  "tile_size": [
+    500,
+    500
+  ],
+  "compressed_bytes": 111582724,
+  "pixels_by_code": {
+    "0": 1055849,
+    "1": 142257184,
+    "2": 110489503,
+    "3": 104325247,
+    "4": 34075135,
+    "5": 42551,
+    "6": 195154513,
+    "7": 618992949,
+    "8": 761607069
+  },
+  "tiles_with_code": {
+    "0": 4282,
+    "1": 6428,
+    "2": 6208,
+    "3": 4876,
+    "4": 4944,
+    "5": 226,
+    "6": 4125,
+    "7": 7101,
+    "8": 7872
+  },
+  "payload_sha256": "85a74faabe9e920f52d11fddb684b1be2b985e955dcfe7c6fa0c166e6a20332e",
+  "elapsed_seconds": 1858.6,
+  "osm_supplement_feature_count": 264561,
+  "osm_supplement_regions": {
+    "bedfordshire": {
+      "code_8": 1626,
+      "code_7": 214,
+      "code_2": 242,
+      "code_4": 34,
+      "code_6": 53,
+      "outside_area_bounds": 15,
+      "elapsed_s": 0.82
+    },
+    "berkshire": {
+      "code_8": 2234,
+      "code_2": 283,
+      "code_7": 233,
+      "code_4": 118,
+      "code_5": 2,
+      "code_6": 11,
+      "outside_area_bounds": 65,
+      "elapsed_s": 1.29
+    },
+    "bristol": {
+      "code_8": 591,
+      "code_7": 96,
+      "code_2": 33,
+      "code_6": 21,
+      "code_5": 4,
+      "outside_area_bounds": 1,
+      "code_4": 12,
+      "elapsed_s": 0.83
+    },
+    "buckinghamshire": {
+      "code_8": 2510,
+      "code_7": 213,
+      "code_2": 327,
+      "code_4": 81,
+      "code_5": 18,
+      "code_6": 42,
+      "outside_area_bounds": 5,
+      "elapsed_s": 1.42
+    },
+    "cambridgeshire": {
+      "code_8": 3086,
+      "code_7": 508,
+      "code_2": 358,
+      "code_6": 37,
+      "code_4": 49,
+      "code_5": 14,
+      "outside_area_bounds": 3,
+      "invalid_geometry": 1,
+      "elapsed_s": 2.09
+    },
+    "cheshire": {
+      "code_8": 2236,
+      "code_2": 681,
+      "code_7": 117,
+      "code_6": 117,
+      "code_4": 155,
+      "outside_area_bounds": 1,
+      "code_5": 5,
+      "elapsed_s": 2.28
+    },
+    "cornwall": {
+      "code_8": 2150,
+      "code_7": 645,
+      "code_2": 1443,
+      "code_4": 1085,
+      "code_5": 11,
+      "code_6": 17,
+      "outside_area_bounds": 37,
+      "elapsed_s": 2.6
+    },
+    "cumbria": {
+      "code_8": 4374,
+      "code_2": 1004,
+      "code_6": 704,
+      "code_7": 219,
+      "code_4": 968,
+      "code_5": 37,
+      "outside_area_bounds": 5,
+      "elapsed_s": 3.71
+    },
+    "derbyshire": {
+      "code_8": 2242,
+      "code_7": 139,
+      "code_4": 371,
+      "code_2": 229,
+      "code_6": 35,
+      "code_5": 23,
+      "outside_area_bounds": 7,
+      "elapsed_s": 2.29
+    },
+    "devon": {
+      "code_8": 3621,
+      "code_2": 474,
+      "code_7": 777,
+      "code_4": 1222,
+      "code_5": 18,
+      "code_6": 103,
+      "outside_area_bounds": 15,
+      "elapsed_s": 3.47
+    },
+    "dorset": {
+      "code_8": 1883,
+      "code_4": 53,
+      "code_6": 18,
+      "code_2": 398,
+      "code_7": 139,
+      "outside_area_bounds": 2,
+      "elapsed_s": 1.63
+    },
+    "durham": {
+      "code_8": 1595,
+      "code_2": 313,
+      "code_7": 56,
+      "code_5": 94,
+      "code_4": 556,
+      "code_6": 156,
+      "elapsed_s": 1.37
+    },
+    "east-sussex": {
+      "code_8": 1988,
+      "code_7": 634,
+      "code_2": 599,
+      "code_6": 233,
+      "code_5": 1,
+      "code_4": 287,
+      "outside_area_bounds": 15,
+      "elapsed_s": 1.48
+    },
+    "east-yorkshire-with-hull": {
+      "code_8": 1038,
+      "code_2": 1515,
+      "code_7": 70,
+      "code_4": 12,
+      "code_6": 7,
+      "elapsed_s": 1.35
+    },
+    "essex": {
+      "code_8": 5062,
+      "code_7": 405,
+      "code_2": 263,
+      "outside_area_bounds": 1,
+      "code_6": 49,
+      "code_4": 26,
+      "code_5": 15,
+      "elapsed_s": 3.39
+    },
+    "gloucestershire": {
+      "code_8": 2965,
+      "code_7": 597,
+      "code_4": 248,
+      "code_2": 594,
+      "code_6": 24,
+      "code_5": 6,
+      "outside_area_bounds": 6,
+      "elapsed_s": 2.46
+    },
+    "greater-london": {
+      "code_8": 10574,
+      "code_4": 64,
+      "code_2": 519,
+      "code_7": 1796,
+      "code_5": 8,
+      "code_6": 15,
+      "outside_area_bounds": 114,
+      "invalid_geometry": 1,
+      "elapsed_s": 7.53
+    },
+    "greater-manchester": {
+      "code_8": 3695,
+      "code_7": 223,
+      "code_2": 156,
+      "code_6": 6,
+      "code_5": 2,
+      "code_4": 31,
+      "outside_area_bounds": 4,
+      "elapsed_s": 3.5
+    },
+    "hampshire": {
+      "code_8": 6098,
+      "code_2": 1481,
+      "code_7": 984,
+      "code_4": 146,
+      "code_6": 25,
+      "code_5": 2,
+      "outside_area_bounds": 54,
+      "elapsed_s": 4.11
+    },
+    "herefordshire": {
+      "code_8": 473,
+      "code_7": 1645,
+      "code_2": 119,
+      "code_6": 6,
+      "code_5": 6,
+      "code_4": 11,
+      "outside_area_bounds": 1,
+      "elapsed_s": 0.84
+    },
+    "hertfordshire": {
+      "code_8": 4553,
+      "code_7": 274,
+      "code_2": 427,
+      "code_6": 32,
+      "code_4": 87,
+      "code_5": 4,
+      "outside_area_bounds": 8,
+      "elapsed_s": 2.4
+    },
+    "isle-of-wight": {
+      "code_8": 903,
+      "code_2": 50,
+      "code_7": 116,
+      "elapsed_s": 0.52
+    },
+    "kent": {
+      "code_8": 5257,
+      "code_7": 2612,
+      "code_4": 6183,
+      "code_2": 140,
+      "code_6": 266,
+      "outside_area_bounds": 27,
+      "code_5": 1,
+      "elapsed_s": 3.82
+    },
+    "lancashire": {
+      "code_8": 3022,
+      "code_2": 378,
+      "code_7": 338,
+      "code_6": 277,
+      "code_4": 963,
+      "code_5": 84,
+      "outside_area_bounds": 6,
+      "elapsed_s": 2.67
+    },
+    "leicestershire": {
+      "code_8": 1928,
+      "code_2": 286,
+      "code_4": 74,
+      "code_5": 3,
+      "code_7": 80,
+      "code_6": 3,
+      "outside_area_bounds": 2,
+      "elapsed_s": 1.12
+    },
+    "lincolnshire": {
+      "code_8": 3252,
+      "code_5": 12,
+      "code_2": 278,
+      "code_7": 169,
+      "code_6": 13,
+      "code_4": 95,
+      "outside_area_bounds": 2,
+      "elapsed_s": 2.75
+    },
+    "merseyside": {
+      "code_8": 1563,
+      "code_2": 2439,
+      "code_4": 6,
+      "code_7": 238,
+      "outside_area_bounds": 2,
+      "code_5": 1,
+      "elapsed_s": 1.67
+    },
+    "norfolk": {
+      "code_8": 3301,
+      "code_2": 286,
+      "code_7": 273,
+      "code_4": 12,
+      "code_6": 10,
+      "code_5": 115,
+      "outside_area_bounds": 5,
+      "elapsed_s": 2.8
+    },
+    "north-yorkshire": {
+      "code_8": 3504,
+      "code_6": 305,
+      "code_7": 289,
+      "code_2": 1128,
+      "code_4": 1630,
+      "code_5": 10,
+      "outside_area_bounds": 11,
+      "elapsed_s": 3.32
+    },
+    "northamptonshire": {
+      "code_8": 1793,
+      "code_2": 652,
+      "code_7": 91,
+      "code_6": 15,
+      "code_4": 136,
+      "code_5": 3,
+      "elapsed_s": 1.4
+    },
+    "northumberland": {
+      "code_8": 1002,
+      "code_7": 70,
+      "code_2": 118,
+      "code_4": 49,
+      "code_6": 91,
+      "code_5": 1,
+      "outside_area_bounds": 7,
+      "elapsed_s": 1.68
+    },
+    "nottinghamshire": {
+      "code_2": 364,
+      "code_8": 2029,
+      "code_6": 8,
+      "code_7": 232,
+      "code_4": 48,
+      "code_5": 2,
+      "outside_area_bounds": 5,
+      "elapsed_s": 2.28
+    },
+    "oxfordshire": {
+      "code_8": 2957,
+      "code_2": 275,
+      "code_6": 47,
+      "code_7": 336,
+      "code_4": 37,
+      "outside_area_bounds": 17,
+      "code_5": 1,
+      "elapsed_s": 1.77
+    },
+    "rutland": {
+      "code_8": 143,
+      "code_7": 3,
+      "code_6": 5,
+      "code_2": 39,
+      "code_4": 2,
+      "elapsed_s": 0.14
+    },
+    "scotland": {
+      "code_8": 20107,
+      "code_7": 2150,
+      "code_2": 14940,
+      "code_6": 802,
+      "code_4": 2881,
+      "code_5": 9,
+      "outside_area_bounds": 116,
+      "elapsed_s": 22.73
+    },
+    "shropshire": {
+      "code_8": 1489,
+      "code_4": 6112,
+      "code_7": 221,
+      "code_6": 1885,
+      "code_2": 188,
+      "code_5": 113,
+      "outside_area_bounds": 12,
+      "elapsed_s": 2.22
+    },
+    "somerset": {
+      "code_8": 3409,
+      "code_2": 1494,
+      "code_7": 675,
+      "code_6": 556,
+      "code_4": 572,
+      "code_5": 9,
+      "outside_area_bounds": 5,
+      "elapsed_s": 3.24
+    },
+    "south-yorkshire": {
+      "code_8": 1963,
+      "code_2": 88,
+      "code_7": 171,
+      "code_4": 122,
+      "code_6": 11,
+      "code_5": 1,
+      "outside_area_bounds": 2,
+      "elapsed_s": 1.74
+    },
+    "staffordshire": {
+      "code_8": 2058,
+      "code_7": 158,
+      "code_2": 194,
+      "code_4": 269,
+      "code_5": 11,
+      "code_6": 64,
+      "outside_area_bounds": 1,
+      "elapsed_s": 1.69
+    },
+    "suffolk": {
+      "code_8": 3525,
+      "code_2": 210,
+      "code_7": 334,
+      "code_6": 27,
+      "code_4": 48,
+      "code_5": 5,
+      "outside_area_bounds": 22,
+      "elapsed_s": 2.09
+    },
+    "surrey": {
+      "code_8": 4991,
+      "code_2": 373,
+      "code_7": 449,
+      "code_6": 109,
+      "code_4": 1022,
+      "code_5": 16,
+      "outside_area_bounds": 5,
+      "elapsed_s": 2.62
+    },
+    "tyne-and-wear": {
+      "code_8": 1426,
+      "code_2": 201,
+      "code_7": 56,
+      "code_6": 4,
+      "code_4": 33,
+      "elapsed_s": 1.06
+    },
+    "wales": {
+      "code_8": 11072,
+      "code_2": 7293,
+      "code_4": 3304,
+      "code_7": 1136,
+      "code_6": 788,
+      "code_5": 13,
+      "outside_area_bounds": 33,
+      "elapsed_s": 10.48
+    },
+    "warwickshire": {
+      "code_8": 1359,
+      "code_7": 161,
+      "code_2": 60,
+      "code_5": 99,
+      "code_4": 13,
+      "outside_area_bounds": 8,
+      "elapsed_s": 1.39
+    },
+    "west-midlands": {
+      "code_8": 3163,
+      "code_7": 378,
+      "code_4": 12,
+      "code_2": 39,
+      "code_5": 9,
+      "outside_area_bounds": 21,
+      "elapsed_s": 3.55
+    },
+    "west-sussex": {
+      "code_8": 4065,
+      "code_2": 464,
+      "code_7": 883,
+      "code_4": 198,
+      "code_5": 1,
+      "code_6": 206,
+      "outside_area_bounds": 50,
+      "elapsed_s": 3.27
+    },
+    "west-yorkshire": {
+      "code_8": 3507,
+      "code_5": 10,
+      "code_2": 247,
+      "code_7": 166,
+      "code_6": 26,
+      "code_4": 379,
+      "outside_area_bounds": 10,
+      "elapsed_s": 3.1
+    },
+    "wiltshire": {
+      "code_8": 2726,
+      "code_2": 1539,
+      "code_6": 15,
+      "code_7": 305,
+      "code_4": 183,
+      "outside_area_bounds": 5,
+      "code_5": 1,
+      "elapsed_s": 2.23
+    },
+    "worcestershire": {
+      "code_8": 1249,
+      "code_7": 619,
+      "code_2": 80,
+      "code_4": 51,
+      "code_6": 6,
+      "code_5": 12,
+      "elapsed_s": 1.19
+    }
+  },
+  "worldcover_tiles": [
+    "ESA_WorldCover_10m_2021_v200_N48E000_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N48W003_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N48W006_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N48W009_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N51E000_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N51W003_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N51W006_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N54W003_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N54W006_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N54W009_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N57W003_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N57W006_Map.tif",
+    "ESA_WorldCover_10m_2021_v200_N57W009_Map.tif"
+  ]
+}

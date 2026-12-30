@@ -1,0 +1,14 @@
+South Downs Open Sky · 0.28
+Walking and running
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+
+Carnegie Mellon University Graphics Lab Motion Capture Database
+Walks 07_01 and 08_01, run 09_01. BVH conversion by cgspeed via Shriinivas.
+https://github.com/Shriinivas/cmubvh/tree/main/Sequence-001-009/07
+https://github.com/Shriinivas/cmubvh/tree/main/Sequence-001-009/08
+https://github.com/Shriinivas/cmubvh/tree/main/Sequence-001-009/09
+The simulator adapts the cycles to the characters, ground slope and wing movement.
+
+The dog's trot is original animation. The Labrador motion capture published by Tencent Robotics X was consulted as a movement reference only. No canine capture samples are included.
+https://github.com/Tencent-RoboticsX/lifelike-agility-and-play#motion-capture-data

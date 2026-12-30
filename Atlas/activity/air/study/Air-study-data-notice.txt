@@ -1,0 +1,28 @@
+Open Sky Atlas civil departure and rural traffic study
+
+Contains information from the adsb.lol historical archive, available
+under the Open Database License (ODbL) 1.0.
+https://www.adsb.lol/docs/open-data/historical
+https://www.adsb.lol/docs/privacy-license
+https://github.com/adsblol/globe_history_2025
+https://github.com/adsblol/globe_history_2026
+https://opendatacommons.org/licenses/odbl/1-0/
+
+AirStudy.bin is the machine-readable derivative database distributed
+under ODbL 1.0. Open Sky Atlas derived generalized seasonal and
+regional rates from six sampled archive dates. Simulator aircraft,
+routes, seeds and times are synthetic. The database has no source
+tracks, flight numbers, aircraft identifiers or personal records.
+
+The runway geometry is from public-domain OurAirports data.
+https://ourairports.com/data/
+
+Contains OS data © Crown copyright and database right 2026. OS Terrain 50
+is provided under the Open Government Licence version 3.0.
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Benchmark reports cite Department for Transport AVI0102 2025 movement
+data under the Open Government Licence version 3.0. These benchmarks
+compare the synthetic study to official yearly totals.
+https://www.gov.uk/government/statistical-data-sets/aviation-statistics-data-tables-avi

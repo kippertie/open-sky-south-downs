@@ -1,0 +1,87 @@
+#pragma once
+#include "Task.hpp"
+namespace xc {
+struct Circuit { const char *title; std::vector<instrument::Site> points; };
+inline const std::vector<Circuit> circuits={
+    {"Hampshire local", {
+        {"Lasham",-34225,35582,""},
+        {"Popham",-48557,36252,""},
+        {"Whitchurch",-55600,39400,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"South Downs", {
+        {"Lasham",-34225,35582,""},
+        {"Parham",5348,6988,""},
+        {"Ringmer",46089,6049,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Berkshire and the Chilterns", {
+        {"Lasham",-34225,35582,""},
+        {"Membury",-71533,67812,""},
+        {"Hungerford",-68200,60500,""},
+        {"Uffington",-71400,81200,""},
+        {"Stokenchurch",-25900,88300,""},
+        {"Booker",-18100,83700,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Wiltshire and the Cotswolds", {
+        {"Lasham",-34225,35582,""},
+        {"Andover",-65500,37500,""},
+        {"Upavon",-86731,46288,""},
+        {"Keevil",-109723,49118,""},
+        {"Aston Down",-111042,92799,""},
+        {"Nympsfield",-121476,93752,""},
+        {"Rivar Hill",-69990,52414,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Kent and the Weald", {
+        {"Lasham",-34225,35582,""},
+        {"Billingshurst",6554,17999,""},
+        {"Uckfield",45258,12987,""},
+        {"Tenterden",86409,25338,""},
+        {"Ashford",99099,34506,""},
+        {"Cranbrook",75647,28092,""},
+        {"East Grinstead",37633,29950,""},
+        {"Horsham",15291,22642,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Cambridge and the Vale", {
+        {"Lasham",-34225,35582,""},
+        {"Dunstable",-1858,111924,""},
+        {"Great Gransden",27077,147106,""},
+        {"Cambridge",42900,150400,""},
+        {"Oxford",-50700,98200,""},
+        {"Uffington",-71400,81200,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Shobdon and the Avon", {
+        {"Lasham",-34225,35582,""},
+        {"Bidford-on-Avon",-91677,140900,""},
+        {"Shobdon",-162036,152978,""},
+        {"Aston Down",-111042,92799,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"East Devon", {
+        {"Lasham",-34225,35582,""},
+        {"Salisbury",-87588,22017,""},
+        {"Yeovil",-146315,7985,""},
+        {"Tiverton",-206839,4498,""},
+        {"Crediton",-218222,-8507,""},
+        {"Exeter",-209725,-15334,""},
+        {"Chard",-169872,578,""},
+        {"Shaftesbury",-115468,14895,""},
+        {"Lasham",-34225,35582,""},
+    }},
+    {"Lincolnshire via Oxford", {
+        {"Lasham",-34225,35582,""},
+        {"Newbury",-54800,59000,""},
+        {"Didcot",-49500,82000,""},
+        {"Oxford",-50700,98200,""},
+        {"Bicester",-42198,116600,""},
+        {"Husbands Bosworth",-36940,174765,""},
+        {"Saltby",-15280,218484,""},
+        {"Cranwell",-1115,241555,""},
+        {"Lasham",-34225,35582,""},
+    }},
+};
+}

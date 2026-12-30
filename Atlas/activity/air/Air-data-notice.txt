@@ -1,0 +1,17 @@
+Open Sky Atlas air traffic data
+
+Contains information from the adsb.lol historical archive, available
+under the Open Database License (ODbL) 1.0.
+https://www.adsb.lol/docs/open-data/historical
+https://github.com/adsblol/globe_history_2025
+https://github.com/adsblol/globe_history_2026
+https://opendatacommons.org/licenses/odbl/1-0/
+
+AirFlows.bin is the machine-readable derivative database distributed
+in this Activity directory under ODbL 1.0. Open Sky Atlas derived
+statistical flight-flow parameters and synthetic civil movements from
+aggregated observations. Its displayed aircraft and schedules are
+simulated. The database contains no source tracks or aircraft identifiers.
+
+Runway geometry uses public-domain data from OurAirports.
+https://ourairports.com/data/

@@ -1,0 +1,7 @@
+# Airspace distribution boundary
+
+Atlas ships a reader. The pilot explicitly requests a single published UK AIP file from NATS to view on their Mac. No hosted proxy, raw data, converted airspace database, screenshot of the downloaded chart or locally produced simulation overlay is included in a release or progress site. A private current-cycle cache supports viewing without a network connection and can be removed from Flight → UK airspace data.
+
+The [UK AIS terms](https://nats-uk.ead-it.com/cms-nats/opencms/en/agb/) apply alongside the website terms linked there. They restrict redistribution of the original products, including partial copies, and set conditions on commercial uses of transformed content. Those conditions include responsibility for accuracy, currency and indemnity. The terms do not grant a general open-data licence. The [digital datasets page](https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/) lists full editions and effective dates. The direct request is limited to a user-selected download from that service. There is no unattended monitoring or website crawling.
+
+This design avoids shipping copies. It is not a determination of commercial rights or NATS approval of the application. Recheck current terms and obtain any needed permissions before a commercial release, offering a hosted service, redistributing content or changing how files are obtained. The application is only for recreational simulation. The importer does not turn the simulator into a flight-planning tool.

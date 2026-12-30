@@ -1,0 +1,14 @@
+{
+  "eng-local.ods": "https://assets.publishing.service.gov.uk/media/69e0b21120b52e41448688cd/structure-england-june-local-authority-16apr26.ods",
+  "eng-county.ods": "https://assets.publishing.service.gov.uk/media/69e0b39f53469bbcdf408f75/structure-england-june-county-16apr26.ods",
+  "sco-local.xlsx": "https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2024/11/june-agricultural-census-ad-hoc-publications/documents/livestock/breakdown-of-crops-and-livestock-by-local-authority-2005-to-2025/breakdown-of-crops-and-livestock-by-local-authority-2005-to-2025/govscot%3Adocument/Crops%2Band%2Blivestock%2Bby%2Blocal%2Bauthority%2B2005%2Bto%2B2025.xlsx",
+  "sco-parish.xlsx": "https://www.gov.scot/binaries/content/documents/govscot/publications/statistics/2024/11/june-agricultural-census-ad-hoc-publications/documents/livestock/cows-and-sheep-in-all-parishes-2023/cows-and-sheep-in-all-parishes-2023/govscot%3Adocument/Cows%2Band%2Bsheep%2Bin%2Ball%2Bparishes%2B2023.xlsx",
+  "sco-parish-shapes.zip": "https://maps.gov.scot/ATOM/shapefiles/SG_AgriculturalParishes_2016.zip",
+  "uk-june.ods": "https://assets.publishing.service.gov.uk/media/6b16c904ae6f3e4b9fd52f54/livestock-populations-uk-june26-10dec26.ods.ods",
+  "wal-small.ods": "https://www.gov.wales/sites/default/files/statistics-and-research/2021-09/agricultural-small-area-statistics-2002-2020-tables-637.ods",
+  "lad.geojson": "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Local_Authority_Districts_DEC_2025_Boundaries_UK_BGC/FeatureServer/0/query?where=1%3D1&outFields=LAD25CD%2CLAD25NM%2CLAD25NMW&outSR=4326&maxAllowableOffset=0.0006&f=geojson",
+  "itl-lad.json": "https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/ITL125_ITL225_ITL325_LAU125_LAD25_UK_LU/FeatureServer/0/query?where=1%3D1&outFields=LAD25CD%2CLAD25NM%2CITL325CD%2CITL325NM%2CITL125CD%2CITL125NM&returnGeometry=false&f=json",
+  "grazed.tif": "https://zenodo.org/records/13734518/files/allocated_grazing.tif?download=1",
+  "forage.tif": "https://zenodo.org/records/13734518/files/clc_forage_mask.tif?download=1",
+  "corine2018.zip": "https://data-package.ceh.ac.uk/data/084e0bc6-e67f-4dad-9de6-0c698f60e34d.zip"
+}

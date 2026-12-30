@@ -1,0 +1,8 @@
+# H holds the sun, weather and viewpoint fixed except for a few float steps.
+BridleHandover 449500 156838.14 7 299.3 -21 62 1920 186 14 H
+BridleWide 449600 156838.14 125 287 -23 62 1440 186 14 H
+TalgarthHandover 317100 229300 213 9 -20 71 1440 189 15.4 H
+DenbighHandover 314300 365900 251 141 -25 78 1440 201 14.6 H
+CairngormsHandover 298900 804500 509 236 -20 74 1440 205 14.7 H
+ChallockHandover 597500 149100 190 112 -16 72 1440 193 14.4 H
+NeedlesWide 428800 84400 210 107 -15 61 1440 188 15 H

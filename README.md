@@ -16,9 +16,15 @@ Try **Flight → Cloud flights → Sea-breeze front**. Press **Return** to fly a
 - Press **Y** for Display. High uses Fine clouds. Use the cloud switch to compare the current clouds with those from 0.28.1 in the same view.
 - Use **A/Z** for flaps, **S/X** for trim, **D/C** for airbrakes and **Option + left/right arrow** for rudder. Backtick cycles zoom. Press **H** for the full keyboard guide.
 
-## What’s covered
+### Alternate edition for Great Britain
 
-Open Sky 0.28.7 is a single-player sim for Apple silicon Macs running macOS 13 or later. It concentrates on the South Downs and the route north to Lasham. Fly an 18 m flapped glider with an electric sustainer, take an aerotow or start in the air, and try different seasons, winds and cloud conditions. Press **H** for controls and **Y** for detail settings.
+[**Open Sky Atlas for Mac**](Atlas/README.md) covers mainland Great Britain and the Isle of Wight. Fly the LAK-17B FES or the Grob G 109 B from Lasham and explore another 22 ridge and coastal starts. Atlas is a separate application. You can keep the South Downs installation.
+
+**Large download** · About **229.5 GB** including the national scenery and build 280713 update. Allow **485 GB free** on a fast APFS SSD during installation. The finished Atlas app occupies about **236.4 GB**. The 1.12 GB South Downs download above is still the standard edition.
+
+## What’s covered in South Downs
+
+The South Downs edition of Open Sky 0.28.7 is a single-player sim for Apple silicon Macs running macOS 13 or later. It concentrates on the South Downs and the route north to Lasham. Fly an 18 m flapped glider with an electric sustainer, take an aerotow or start in the air, and try different seasons, winds and cloud conditions. Press **H** for controls and **Y** for detail settings.
 
 There’s plenty I’ve left out. You won’t find a fleet of selectable gliders, winch launches, online multiplayer or worldwide scenery. Weather and traffic are simulated. Some places have had a lot more attention than others. The cockpit is inspired by a LAK-17B FES and the flight model is experimental. Neither the handling nor the instruments reproduce a particular aircraft exactly.
 

@@ -1,0 +1,459 @@
+Open Sky Atlas   /   0.28.7   /   Build 280713
+
+Open Sky · South Downs by John Marchant
+https://store.kippertie.com/gliding/
+
+Atlas extends the original simulator and Lasham XC Britain. Changes include
+national terrain, settlements, clubs, coasts, roads and paths, modelled
+landmarks, seasonal ground views, airborne starts, a scenery tour, a terrain
+decoder and a reader for the optional UK AIP. This edition adds national
+traffic, watercraft, walkers, animals, working sites, sporting activity,
+household details, seasonal bird movement and statistical air traffic.
+The software and original assets retain the Open Sky Non-Commercial
+Licence 1.0 in Open Sky licence.txt.
+The data licences and credits below also apply when sharing an adaptation.
+
+Aircraft and airfield
+
+The Grob G 109 B is an original simulator model of G-CHIG. Its flight
+behaviour is an approximation. References include the UK register,
+Grob's G 109 B and 2500 E1 manuals and the EASA type certificates
+EASA.A.249 and EASA.P.065. The cockpit and markings use visual
+observations of the aircraft. Engine audio is synthesised. The aircraft
+images in Flight choices were rendered in the simulator. The flight
+computer and individual instruments are simulations with simplified
+controls. The operator and manufacturers do not certify this model.
+
+The new Lasham structures and aircraft are original geometry. Club
+information, site photographs and aerial views informed visual checks.
+Aircraft types, markings, parking, equipment and activity are illustrative.
+The aircraft inventory and layout do not describe current operations.
+
+Maps and buildings
+
+Map features © OpenStreetMap contributors. Regional extracts via Geofabrik.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/united-kingdom.html
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The OSM-derived databases in the Atlas and XC map pages, surface cover,
+structures, Environs, Houses and Monuments are supplied under ODbL 1.0.
+They include modified features and generated details. The application
+contains the machine-readable files in Contents/Resources. See the notes
+below on copying them, and the source kit for the readers. These data rights
+are independent of the application licence. Other components retain their
+own terms. Rights of way.txt gives the council and ROWMaps acknowledgements.
+Activity/Activity credits.txt gives the activity data sources and credits;
+the Activity directory also contains the air and bird data notices.
+
+Contains OS data © Crown copyright and database right 2026.
+Ordnance Survey OpenMap – Local, Terrain 50 and Open UPRN. Address-point
+positions helped distinguish dwellings within shared outlines.
+https://osdatahub.os.uk/downloads/open/OpenMapLocal
+https://osdatahub.os.uk/downloads/open/Terrain50
+https://osdatahub.os.uk/downloads/open/OpenUPRN
+
+Office for National Statistics, Countries (December 2024) Boundaries UK BGC,
+used to select survey coverage. Contains National Statistics data © Crown
+copyright and database right 2024.
+https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Countries_December_2024_Boundaries_UK_BGC/FeatureServer
+
+Land, buildings and vegetation
+
+Contains public sector information licensed under the Open Government
+Licence v3.0. Terrain and surface heights are combined, clipped, resampled
+and adapted to the simulation. Coverage varies by region and survey date.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+© Environment Agency copyright and/or database right 2022. All rights reserved.
+LiDAR Composite terrain and surface models, including resampled inputs.
+https://environment.data.gov.uk/DefraDataDownload/?Mode=survey
+
+Barbedo, R., Chambers, L., Tso, C.M., Cooper, H., Smith, R., Barr, A.,
+Samreen, F., Brown, M., Rudd, A. and Fry, M. (2026). Merged LiDAR based
+Digital Terrain Model (DTM) and Digital Surface Model (DSM) for England and
+Wales. NERC EDS Environmental Information Data Centre. Open Government Licence.
+https://doi.org/10.5285/34443359-64c0-4909-9f27-bb5d47f1153f
+
+Welsh Government and Natural Resources Wales. National 1 m terrain and
+surface LiDAR mosaics via DataMapWales. Open Government Licence v3.0.
+https://datamap.gov.wales/maps/lidar-data-download/
+
+Scottish Public Sector LiDAR via the Scottish Remote Sensing Portal and
+the JNCC archive. The following collection credits cover terrain (DTM)
+and surface (DSM) rasters used for sampling, including surrounding terrain
+and coastal coverage. No Phase 2 LAZ point clouds were used.
+https://remotesensingdata.gov.scot/about
+https://registry.opendata.aws/scottish-lidar/
+
+Land LiDAR Programme · DTM
+Crown copyright Scottish Government © Crown copyright and database right (2025).
+https://www.data.gov.uk/dataset/3b97cedc-bd0e-4602-bf6a-dadae3c5b54d/scottish-land-lidar-programme-2025-capture-dtm
+
+Land LiDAR Programme · DSM
+Crown copyright Scottish Government © Crown copyright and database right (2026).
+https://www.data.gov.uk/dataset/6aeba1a0-22a0-446a-b566-bb8da94bb718/scottish-land-lidar-programme-dsm
+
+Scottish Coastal LiDAR Survey 2026 · DTM and DSM
+Crown copyright Scottish Government © Crown copyright and database right (2026).
+https://www.data.gov.uk/dataset/5e76e958-8483-4a1c-b7ed-9ddae53627d6/scottish-coastal-lidar-survey-2026-dtm
+https://www.data.gov.uk/dataset/cb46e1cc-b100-43b7-84c3-e797a4ff1dad/scottish-coastal-lidar-survey-2026-dsm
+
+Phase 6 · DTM
+Crown copyright Scottish Government and Fugro (2022).
+https://www.data.gov.uk/dataset/3f2900f6-46bd-4769-911c-135b39b6a8a2/lidar-for-scotland-phase-6-dtm
+
+Phase 6 · DSM
+Crown copyright Scottish Government and Fugro (2020).
+https://www.data.gov.uk/dataset/31c8c4f9-1227-4de6-a440-db2c13e416ae/lidar-for-scotland-phase-6-dsm
+
+Phase 5 · DTM
+Crown copyright Scottish Government and Fugro (2021).
+https://www.data.gov.uk/dataset/78daa005-99d9-4f9f-ac0a-29dd52c59d66/lidar-for-scotland-phase-5-dtm
+
+Phase 5 · DSM
+Crown copyright Scottish Government and Fugro (2020).
+https://www.data.gov.uk/dataset/064854dd-f237-4633-8b83-c419c9c34777/lidar-for-scotland-phase-5-dsm
+
+Phase 4 · DTM and DSM
+Crown copyright Scottish Government and Fugro (2020).
+https://www.data.gov.uk/dataset/c55d7eb9-2222-4804-827a-b00a9d0565c3/lidar-for-scotland-phase-4-dtm
+https://www.data.gov.uk/dataset/d3d8c718-6729-46d5-b760-f73901ff346f/lidar-for-scotland-phase-4-dsm
+
+Phase 3 · DTM and DSM
+Crown copyright Scottish Government, SEPA and Fugro (2020).
+https://www.data.gov.uk/dataset/f5055655-3b61-4767-9796-ab80f53909fb/lidar-for-scotland-phase-3-dtm
+https://www.data.gov.uk/dataset/b9ff4967-1b8c-4f56-89b0-c9fde0c47818/lidar-for-scotland-phase-3-dsm
+
+Phase 2 · DTM and DSM
+Copyright Scottish Government and SEPA (2014).
+https://www.data.gov.uk/dataset/98ea775e-ca28-4378-b6ab-bd6f70511da2/lidar-for-scotland-phase-2-dtm
+https://www.data.gov.uk/dataset/47995ec1-23aa-4be2-a995-290dbb85ae2e/lidar-for-scotland-phase-2-dsm
+
+Phase 1 · DTM and DSM
+Crown copyright Scottish Government, SEPA and Scottish Water (2012).
+https://www.data.gov.uk/dataset/a4411d01-c95d-44d5-9db0-db8c2b94bc5a/lidar-for-scotland-phase-1-dtm
+https://www.data.gov.uk/dataset/148a9089-a53f-4ebb-9897-4d212a72063e/lidar-for-scotland-phase-i-dsm
+
+Orkney 2023 · DTM and DSM
+Crown copyright Orkney Islands Council © Crown copyright and database right (2023).
+https://www.data.gov.uk/dataset/fac2f2c4-047e-42e2-a332-add5633a7997/lidar-for-orkney-islands-council-2023-dtm
+https://www.data.gov.uk/dataset/1157649d-52c2-4095-b668-305e88574032/lidar-for-orkney-islands-council-2023-dsm
+
+Outer Hebrides 2019 · DTM and DSM
+© SEPA (2019).
+https://www.data.gov.uk/dataset/5bee9567-868a-463c-b1c5-a9be2e5b3a1f/lidar-for-outer-hebrides-2019-25cm-dtm
+https://www.data.gov.uk/dataset/f6cb4ffb-1a20-4e3f-a684-77d635938ed1/lidar-for-outer-hebrides-2019-25cm-dsm
+
+Luing · DTM and DSM
+Crown copyright Scottish Government, Luing History Group and Fugro (2021).
+https://www.data.gov.uk/dataset/b3157504-3590-48b8-9241-8d17e35217b4/lidar-for-luing-dtm
+https://www.data.gov.uk/dataset/8712d2a5-f14d-4d97-a282-a1d349f41b76/lidar-for-luing-dsm
+
+High ground in Scotland includes modified relief from the 2021 Copernicus
+DEM GLO-30. Elevation differences were filtered against OS Terrain 50.
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
+
+Fields and aerial colour
+
+Crop Map of England 2024 (CROME) via the Rural Payments Agency.
+© Rural Payments Agency copyright and/or database right 2024. All rights reserved.
+Open Government Licence v3.0. Crop classes from mapped hexagons help
+estimate the appearance of a field. They do not specify its boundaries.
+https://www.data.gov.uk/dataset/0f52fe52-80f6-4aa7-bee2-afb9a320f631/crop-map-of-england-crome-2024
+
+UKFields 1.0.0 © Samuel Bancroft and Jake Wilkins (2024), Zenodo, CC BY 4.0.
+GeoNames place names and positions © GeoNames contributors, CC BY 4.0.
+Fields and place data have been selected, reprojected and combined with
+other sources. Some detail is inferred from the surrounding landscape.
+https://doi.org/10.5281/zenodo.11110206
+https://www.geonames.org/
+https://creativecommons.org/licenses/by/4.0/
+
+Contains modified Copernicus Sentinel data 2023, 2024, 2025 and 2026.
+Sentinel-2 L2A imagery and scene classification were cloud-masked, combined
+across dates and adjusted for season. Atlas synthesises finer detail using
+the terrain, land cover and mapped features. The results are independent
+of the original data providers and are not official Copernicus products.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+
+Soaring and UK airspace
+
+Thanks to the pilots and contributors of the BGA National Ladder. Anonymous
+flight-density counts helped prioritise scenery, using 2022–2026 Lasham
+samples and 2024–2026 samples from other clubs. No pilot flight files ship
+with the simulator. The earlier traffic model is described below.
+https://bgaladder.net/DailyScores
+
+The optional airspace reader downloads the effective UK ICAO AIP digital
+dataset directly from NATS when the pilot requests it. The release contains
+no airspace dataset. See Airspace.txt for coverage, terms and limitations.
+https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/
+https://nats-uk.ead-it.com/cms-nats/opencms/en/agb/
+
+All flight and scenery information is for recreational simulation only.
+No part should be used for real aviation decisions, planning or training.
+
+Original and earlier release acknowledgements follow. Build numbers,
+geographic extents and resource names below describe those earlier editions.
+The Atlas Environs files supersede the earlier XC/Detail streams.
+
+South Downs   /   Pilot test 0.20
+Map data and acknowledgements
+
+Map features © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+The following derivative databases are supplied under the Open Data
+Commons Open Database Licence 1.0 (ODbL).
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Ridge.bin          Reach.bin         Crossings.bin        Swards.bin
+GroundLife.txt     GroundEdges.txt   TrailDetails.txt     DownsDetail.txt
+Streets.txt        Roadside.txt      Neighbourhoods.txt   TrafficRoutes.txt
+
+The download includes the complete machine-readable files, unencrypted.
+In Finder, Control-click the application, select Show Package Contents
+and open Contents/Resources. Copy the files elsewhere before editing
+them to preserve the application's signature. You may use, share and
+adapt these databases under the ODbL. Keep attribution and licence
+information with the data when redistributing it. No restrictions on
+the simulator code override your rights to these databases.
+Regional OpenStreetMap extracts supplied by Geofabrik.
+https://download.geofabrik.de/europe/united-kingdom/england.html
+
+Contains OS data © Crown copyright and database right 2026.
+OS OpenMap Local and OS Open Greenspace (reference checks).
+© Environment Agency copyright and/or database right 2022. All rights reserved.
+Environment Agency composite LiDAR terrain and surface models.
+Contains public sector information licensed under the Open Government
+Licence v3.0.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains modified Copernicus Sentinel data 2023 and 2024.
+Sentinel-2 L2A imagery, 7 July 2023 and 29 July 2024.
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+
+The screenshots on the test page show the same scenery and credits.
+The seven R01–R07 markers are simulated ridge releases. No BGA waypoint
+file is supplied. Optional user-imported data remains subject to the
+terms of its provider. No endorsement by a data provider is implied.
+
+Recreational simulation only. Unsuitable for training, navigation,
+flight planning or establishing aircraft performance or limitations.
+
+South Downs TreeLab, local pilot based on 0.20
+TreeLab procedural growth and its cached projections, including the hawthorn
+channel from TreeLab's synthetic Habitat image. Chanctonbury Tiles ground
+materials, Fields and Ring images and three stitched brightness layers.
+Contains modified Copernicus Sentinel data 2023.
+Additional image detail is synthetic. It is unsuitable for navigation.
+
+South Downs Soaring Day · Regional data and task planning
+
+Places.tsv is a filtered and sorted subset of GeoNames GB places and relief names with WGS84 coordinates, population and identifiers. The simulator projects and clips these to its terrain on load. Data by GeoNames, https://www.geonames.org/ under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Source https://download.geonames.org/export/dump/GB.zip
+
+The simulator automatically checks the Worldwide Soaring Turnpoint Exchange for the BGA list on first run and after 30 days. Update BGA runs a manual check. It retains named, coded waypoints inside the scenery for offline use. The exchange list is not embedded in the application or included in exports. Personal CUP files, routes, positions and logs stay on this Mac.
+BGA waypoint list, Tim Newport-Peace, via the Worldwide Soaring Turnpoint Exchange
+https://soaringweb.org/TP/BGA/files.html
+https://members.gliding.co.uk/library/turnpoints/bga-waypoint-list/
+
+RangeAir.bin aggregates surface fractions from the scenery surveys. Retain original survey notices in Data-licences.txt. It is derivative data under the Open Database Licence 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
+Map features © OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+Contains Ordnance Survey data © Crown copyright and database right 2026.
+© Environment Agency copyright and/or database right 2022. Public sector information licensed under the Open Government Licence v3.0, https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/.
+Contains modified Copernicus Sentinel data 2023 and 2024.
+
+For simulation only. The terrain, flight model, waypoint selection, task sectors and simulated weather are not suitable for navigation or flight training.
+
+Hampshire extension, activity and flight study
+
+The additional elevation model covers British National Grid E460000–488800, N132000–152400. It uses Environment Agency LiDAR Composite DTM and first-return DSM. The survey for the clubs uses 1 m data. Terrain and obstacles are resampled and adapted to the flight scenery. Mown areas, painted markings, vehicles, hangars, individual aircraft, signs and operating positions are illustrative.
+https://environment.data.gov.uk/survey
+
+Contains OS data © Crown copyright and database right 2026. OS OpenMap – Local.
+https://osdatahub.os.uk/downloads/open/OpenMapLocal
+Contains modified Copernicus Sentinel data 2024. Sentinel-2 L2A tile 30UXB, 20 May and 29 July.
+https://dataspace.copernicus.eu/
+OpenStreetMap contributions via Geofabrik, southern England extracts. © OpenStreetMap contributors. Map features and derivative route records are available under ODbL 1.0. Keep notices when making extracts or new products.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/united-kingdom/england.html
+https://opendatacommons.org/licenses/odbl/1-0/
+The surface cover in Air50.bin and the LashamTiles.bin, LashamSpans.bin and Journeys.bin scenery databases use this mapping. Tools/ in the accompanying source contains the extraction and processing code.
+
+Soaring patterns are estimates based on a sample of 2024–26 public flights from the BGA Ladder. Thanks to the pilots, contributors and organisers. The simulation uses aggregated statistics of qualifying tracks, rounded positions in 2 km squares and synthetic aircraft motion. No individual logger files or pilot details are part of the app. No affiliation, certification or endorsement by the Ladder, BGA, clubs or manufacturers is implied.
+https://bgaladder.net/DailyScores
+Archived observations at EGKA and EGVO from the Iowa Environmental Mesonet, Iowa State University.
+https://mesonet.agron.iastate.edu/request/download.phtml
+
+The handbooks and audiovisual material linked in the pilot guide were consulted as references only. The aircraft, generated instrument displays, sound synthesis, club geometry and weather are simulations.
+Distant terrain, coastline and water beyond the flyable boundary
+OS Terrain 50 grid, May 2026. Contains OS data © Crown copyright and database right 2026. Open Government Licence v3.0.
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+Contains modified Copernicus Sentinel data 2024. Sentinel-2B L2A 30UXB, 30UYB and 31UCS, 29 July. True colour and scene classification via Earth Search and AWS Open Data.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://dataspace.copernicus.eu/
+
+Visual training circuits, indicative patterns only
+https://flybrighton.com/wp-content/uploads/2025/12/EGKA-Pilot-Guide.pdf
+https://www.goodwood.com/globalassets/pdfs/estate/circuit-patterns--noise-abatement.pdf
+Visual traffic, glider sharing and turning behaviour
+https://members.gliding.co.uk/safety/managing-flying-risk-index/39942-2/
+
+Tug handling and the visual return to the grass, based in part on the historical Lasham tug manual, sections 3.9 to 3.12. A simulation reference only.
+https://manualzz.com/doc/29103114/tug-operation-manual
+https://www.aeroclubrieti.it/w/wp-content/uploads/2014/01/ROBIN-DR400-Flight-Manual.pdf
+https://www.gliding.co.uk/wp-content/uploads/sites/3/2019/07/Aerotow.pdf
+
+
+Soaring Day 0.23 · Visual references and ground detail
+
+Contains modified Copernicus Sentinel data 2024. Sentinel-2 L2A true colour and scene classification for 30UXB, 20 May and 29 July. Spring crop colour uses the May pass with a seasonal blend. The 2 m treatment interpolates local gradients and infers headlands, rows and soil detail. It is not a survey at that resolution. Airfield paint, mowing, tyre marks, markings, crew, aircraft and caravan models are original simulation artwork.
+
+Launch point and operating pattern
+Lasham Gliding Society, Launchpoint Setup, December 2023
+https://cdn.shopify.com/s/files/1/0790/0030/5987/files/Launchpoint_setup.pdf?v=1708518098
+https://www.lashamgliding.com/pages/airfield-manual-glider-launching-and-ground-handling
+https://www.lashamgliding.com/cdn/shop/files/Lasham_Web-3.jpg?v=1710094114&width=3840
+https://www.lashamgliding.com/cdn/shop/files/3-Location.jpg?v=1710793722&width=3840
+https://www.lashamgliding.com/cdn/shop/files/IMG20231120130106_08f911c4-3191-4193-8dd5-21a1080e99b2.jpg?v=1712509296&width=1946
+
+Robin DR400/180R Remorqueur
+Flight manual, dimensional drawing and description, sections 1.02–1.03
+https://hvfl.de/wp-content/uploads/2019/07/D-EWAM_Flughandbuch.pdf#page=11
+G-BSFF at Lasham, photograph by Ian Howat
+https://www.jetphotos.com/photo/8398012
+
+The equipment, weather, placement and individual aircraft configuration are representative. The photographs and diagrams were visual references only. No content is provided for real flight operations.
+The launch trailer, elevated watch cabin and single-cab pickup were modelled from three photographs supplied by the pilot. They show alternative towing vehicles. This scene uses the silver pickup. Proportions and the obscured side are reconstructed by eye. No copies of the photographs are packaged.
+
+Open Sky Lasham XC   /   Preview 1   /   Changes to 0.28.7
+
+Open Sky · South Downs by John Marchant
+https://store.kippertie.com/gliding/
+
+The preview expands terrain, surface rendering, contact geometry, routes,
+weather, map projection, planning and simulated traffic. It preserves the
+original survey within the wider footprint. The supplied software and the
+original artwork remain subject to the included Open Sky licence.
+
+Map features © OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/united-kingdom.html
+
+The additional derivative databases in XC, including mapped features in
+*.pages, cover in *.air, Airfields.tsv, Aerodromes.tsv, Journeys.bin and
+Structures.bin, Architecture.bin and mapped landmark data, are supplied under the Open Database Licence 1.0.
+https://opendatacommons.org/licenses/odbl/1-0/
+The accompanying scenery tools document the formats and transformations.
+Third-party inputs retain their own terms and credit requirements.
+
+Contains OS data © Crown copyright and database right 2026.
+OS OpenMap – Local, OS Terrain 50 and place names, transformed into
+simulator coordinates and combined with measured and inferred details.
+https://osdatahub.os.uk/downloads/open/OpenMapLocal
+https://osdatahub.os.uk/downloads/open/Terrain50
+
+© Environment Agency copyright and/or database right 2022. All rights
+reserved. LiDAR Composite 1 m DTM and first-return DSM via the 5 m WCS
+resampling. Includes interpolation, blending and void fill.
+https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc
+https://environment.data.gov.uk/dataset/df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb
+
+Welsh Government 1 m LiDAR DTM and DSM via DataMapWales, used in Welsh
+border survey gaps. https://datamap.gov.wales/maps/lidar-data-download/
+Contains public sector information licensed under the Open Government
+Licence v3.0.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains modified Copernicus Sentinel data 2023, 2024 and 2025. Satellite imagery
+and classification from Sentinel-2 L2A via AWS Open Data and Earth Search.
+Cloud masking, mosaicking, resampling and seasonal colour adjustments.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+
+UKFields 1.0.0, Samuel Bancroft and Jake Wilkins (2024), Zenodo.
+https://doi.org/10.5281/zenodo.11110206
+Automatically delineated fields were clipped, combined with mapped plots
+and used to guide inferred crops, worked edges, orientations and patterns.
+
+Place names © GeoNames. The GB file was filtered to the simulator area.
+https://www.geonames.org/
+UKFields and GeoNames are credited under CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+
+Flight coverage was informed by the 2026 BGA National Ladder, Lasham
+departure sample. No pilot logs are supplied with the scenery.
+https://bgaladder.net/DailyScores
+
+Airfield paint, agricultural treatments, structure dimensions, flying
+activity and movement schedules include inference. No part of this preview
+represents navigation, airspace, licensed operations or obstacle clearance.
+
+Open Sky Lasham XC   /   Detail   /   Build 280702
+
+Close scenery, tour, in-flight animation and rendering changes by the
+Lasham XC project. Original Open Sky · South Downs by John Marchant.
+
+The additional map databases XC/Detail/Streets.bin, Footways.bin and
+Wild.bin include data © OpenStreetMap contributors, via Geofabrik.
+These databases are supplied under the Open Database Licence 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+The associated tools, format readers and credits are in the source kit.
+Environment Agency, Welsh Government, UKFields, OS, Copernicus and
+BGA Ladder inputs are described above. Priority.bin is an aggregate
+selection mask. Mapped details can be incomplete or out of date. All
+animal, farm and pedestrian activity is simulated.
+
+Open Sky Lasham XC   /   Ways   /   Build 280704
+
+Open Sky · South Downs by John Marchant. Lasham XC adds route-based
+scenery, vegetation, field margins, paths, animated ground life, tours,
+a task planner and an airspace viewer. Follow Open Sky licence.txt
+for the original software. Each data source retains its own conditions.
+
+Map features © OpenStreetMap contributors via Geofabrik. The adapted
+databases in Footways.bin and Wild.bin remain under ODbL 1.0 as above.
+See Rights of way.txt for the complete council, OS and ROWMaps notices
+and onward attribution requirements. Terrain and vegetation measurements
+use the Environment Agency data credited above. Field margins, inferred
+connections and individual bushes are visual interpretations.
+
+The optional airspace viewer obtains the UK AIP directly from NATS at
+the pilot’s request. No chart data is supplied with this build. See
+Airspace.txt for scope, limitations, attribution and applicable terms.
+
+Open Sky Lasham XC   /   Britain   /   Build 280705
+
+Original simulator Open Sky · South Downs by John Marchant. See Open Sky
+licence.txt. This adaptation adds close trail and field-margin treatments,
+a wider terrain and weather model, a gazetteer, new scenic routes and
+illustrative chalk stacks and lighthouse at the Needles.
+
+Contains OS data © Crown copyright and database right 2026.
+OS Terrain 50 and OS OpenMap Local from Ordnance Survey OpenData.
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.ordnancesurvey.co.uk/products/os-open-map-local
+Open Government Licence v3.0
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains modified Copernicus Sentinel data 2023, 2024, 2025 and 2026.
+Sentinel-2 Level-2A TCI and scene classification layers from Earth Search
+and the Sentinel COGs public archive. Processed, composited, resampled
+and graded for this simulator. Cloud gaps include estimated colour.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+The imagery is not an official Copernicus product.
+
+Place names and point locations © GeoNames contributors, CC BY 4.0.
+https://www.geonames.org/ and https://creativecommons.org/licenses/by/4.0/
+Coordinates have been selected, transformed to the simulator grid, rounded
+and combined with existing names. Landmark geometry is illustrative.
+
+Compiled data, the airspace viewer and all flight models are for recreation.
+No navigational or operational use. Preserve these notices with copies.

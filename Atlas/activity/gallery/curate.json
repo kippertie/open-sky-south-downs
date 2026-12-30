@@ -1,0 +1,54 @@
+{
+ "cricket-batter-1": {
+  "pose": 0.195,
+  "bearing": 48
+ },
+ "cricket-batter-2": {
+  "pose": 0.47,
+  "bearing": -72
+ },
+ "cricket-bowler-1": {
+  "pose": 0.248,
+  "bearing": -54
+ },
+ "cricket-bowler-2": {
+  "pose": 0.582,
+  "bearing": 62
+ },
+ "football-striker-1": {
+  "pose": 0.591,
+  "bearing": 56
+ },
+ "football-striker-2": {
+  "pose": 0.849,
+  "bearing": -58
+ },
+ "wicketkeeper-1": {
+  "pose": 0.81,
+  "bearing": -45
+ },
+ "tennis-player-1": {
+  "pose": 0.327,
+  "bearing": 36
+ },
+ "highland-dancer-1": {
+  "pose": 0.671,
+  "bearing": 44
+ },
+ "highland-dancer-2": {
+  "pose": 0.104,
+  "bearing": -52
+ },
+ "trail-border-collie-3": {
+  "seed": 2157
+ },
+ "trail-labrador-2": {
+  "seed": 2530
+ },
+ "trail-dachshund-2": {
+  "seed": 3276
+ },
+ "trail-jack-russell-3": {
+  "seed": 3649
+ }
+}

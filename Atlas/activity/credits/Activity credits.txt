@@ -1,0 +1,126 @@
+Open Sky Atlas · Activity data credits
+
+Roads, railways, paths, workplaces and waterways
+
+Map features © OpenStreetMap contributors. Regional extracts via Geofabrik.
+Atlas adapts mapped routes, tags and site geometry for the simulation. The
+OpenStreetMap-derived data are available under the Open Database License 1.0
+(ODbL). The machine-readable Routes.bin and WaterRoutes.bin files are in
+this Activity directory.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/great-britain.html
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Contains Department for Transport public sector information licensed under
+the Open Government Licence v3.0. Great Britain road movement estimates use
+2025 annual average daily flows, roadside counts and the TRA0308 weekday
+heavy goods vehicle profile. Individual road-link estimates vary in quality.
+https://roadtraffic.dft.gov.uk/downloads
+https://www.gov.uk/government/statistical-data-sets/road-traffic-estimates-tra
+
+Vehicle appearance uses aggregate 2025 DVSA anonymised MOT test colours,
+matched in part to DfT vehicle licensing data. Fleet calibration also uses
+DfT vehicle licensing and road traffic statistics. Contains public sector
+information from DfT, DVLA and DVSA licensed under the Open Government
+Licence v3.0. MOT tests are a sample of vehicles and do not describe all
+vehicles on the road.
+https://open.data.dvsa.gov.uk/mot-anonymised/index.html
+https://www.gov.uk/government/statistical-data-sets/vehicle-licensing-statistics-data-files
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+Contains OS data © Crown copyright and database right 2026.
+OS OpenMap – Local and OS Terrain 50, Open Government Licence v3.0.
+https://www.ordnancesurvey.co.uk/products/os-open-map-local
+https://www.ordnancesurvey.co.uk/products/os-terrain-50
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+See Data-licences.txt in Resources for the Atlas terrain, imagery and mapped
+cover used to fit workplace activity, quarry materials and routes to the
+scene. See Motion credits.txt for the trail animation acknowledgements.
+
+Grazing animals
+
+Flock and herd placement uses aggregate livestock statistics and resampled
+land-cover evidence. Contains Defra, Scottish Government and Welsh Government
+public sector information licensed under the Open Government Licence v3.0.
+Defra June agricultural structure and UK livestock population tables
+https://www.gov.uk/government/statistical-data-sets/structure-of-the-agricultural-industry-in-england-and-the-uk-at-june
+https://www.gov.uk/government/statistics/livestock-populations-in-the-united-kingdom
+Scottish June Agricultural Census livestock tables
+https://www.gov.scot/publications/june-agricultural-census-ad-hoc-requests/pages/livestock/
+Welsh agricultural small-area statistics and June 2025 agricultural survey
+https://www.gov.wales/agricultural-small-area-statistics-2002-2020
+https://www.gov.wales/survey-agriculture-and-horticulture-june-2025
+
+Scottish agricultural parish boundaries. Copyright Scottish Government,
+contains Ordnance Survey data © Crown copyright and database right 2026.
+https://www.data.gov.uk/dataset/939fdd5e-7322-4ab7-9dc9-bbfc538c4477/agricultural-parishes
+
+Source: Office for National Statistics licensed under the Open Government
+Licence v.3.0. Contains OS data © Crown copyright and database right 2025.
+December 2025 local authority boundaries and April 2025 district to ITL lookup.
+https://www.ons.gov.uk/methodology/geography/licences
+https://www.data.gov.uk/dataset/e2f256dc-9313-487b-8190-46b0da8c2798/local-authority-districts-december-2025-boundaries-uk-bgc
+https://www.data.gov.uk/dataset/0e3ce653-deb2-4e09-8a7b-742ac02f2fb4/local-authority-district-april-2025-to-lau1-to-itl3-to-itl2-to-itl1-january-2025-lookup-in-the-1
+
+Crop Map of England (CROME) 2024, used under the Open Government Licence.
+© Rural Payments Agency copyright and/or database right 2024. All rights reserved.
+https://environment.data.gov.uk/dataset/0903079b-35a2-47de-b805-77a0cc0c57bf
+
+Cole, B., De la Barreda, B., Hamer, A., Codd, T., Payne, M., Chan, L., Smith, G.,
+and Balzter, H. (2021). Corine land cover 2018 for the UK, Isle of Man, Jersey
+and Guernsey. NERC EDS Environmental Information Data Centre. Open Government
+Licence. The action was carried out with funding by the European Union.
+https://doi.org/10.5285/084e0bc6-e67f-4dad-9de6-0c698f60e34d
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
+(2021) processed by ESA WorldCover consortium.
+Zanaga, D., Van De Kerchove, R., Daems, D., De Keersmaecker, W., Brockmann, C.,
+Kirches, G., Wevers, J., Cartus, O., Santoro, M., Fritz, S., Lesiv, M., Herold, M.,
+Tsendbazar, N.E., Xu, P., Ramoino, F., and Arino, O. (2022).
+ESA WorldCover 10 m 2021 v200. Adapted under CC BY 4.0.
+https://doi.org/10.5281/zenodo.7254221
+https://esa-worldcover.org/en/data-access
+
+Malek, Ž., Romanchuk, Z., Yashschun, O., and See, L. (2024). Spatial distribution
+of cattle, sheep and goat density, and grazed areas for the European Union and
+the United Kingdom. Adapted grazing and forage masks, CC BY 4.0.
+https://doi.org/10.5281/zenodo.13734518
+https://creativecommons.org/licenses/by/4.0/
+
+Local events and waterbirds
+
+Thanks to the organisers of the Braemar Gathering, Ballater Highland Games,
+Aboyne Highland Games, Pitlochry Highland Games, Luss Highland Games,
+Grasmere Lakeland Sports, Chiddingfold Village Fete, Tilford Village Fete,
+Amport and Monxton Fete, St Fagans Food Festival and Bampton Whit Monday
+Morris for published dates and venue information. The Royal Scottish
+Highland Games Association calendar also informed the staged events.
+https://rshga.org/wp-content/uploads/2026/04/Event-Dates-2026_Alphabetical-and-Date_20260125.pdf
+https://www.braemargathering.org/
+https://ballaterhighlandgames.com/information
+https://aboynegames.com/visitor-information/location
+https://www.pitlochryhighlandgames.co.uk/
+https://www.lusshighlandgames.co.uk/information
+https://www.grasmeresports.com/
+https://chiddingfoldvillagefete.co.uk/
+https://tilfordvillagefete.co.uk/
+https://amportvillage.org.uk/2026-summer-fete-v2/
+https://museum.wales/whatson/food-festival/programme/?id=11580
+https://traditionalbamptonmorris.org.uk/whitsun_2026
+
+British Trust for Ornithology and Canal & River Trust species accounts
+informed the behaviour and seasonal appearance of freshwater birds.
+https://www.bto.org/learn/about-birds/birdfacts/mute-swan
+https://www.bto.org/learn/about-birds/bird-families/anatidae-ducks-geese-and-swans
+https://canalrivertrust.org.uk/things-to-do/canal-and-river-wildlife/a-spotters-guide-to-waterway-wildlife/identifying-wildlife/how-to-identify-baby-water-birds
+
+Civil aircraft and regional birds
+
+Air-data-notice.txt and Air-study-data-notice.txt credit the adsb.lol
+historical archive (ODbL 1.0), public-domain OurAirports runway data and
+the sources used for the civil departure study. Bird-data-notice.txt
+credits the seven bird occurrence datasets accessed through GBIF, along
+with their individual CC0 1.0 or CC BY 4.0 terms and source links.
+
+The activity, schedules and animal placements are simulated.

@@ -1,0 +1,243 @@
+generic_model,typical_shape
+ABARTH 595,hatchback
+ALFA ROMEO GIULIETTA,hatchback
+AUDI A1,hatchback
+AUDI A3,mixed_hatchback_family
+AUDI A4,mixed_saloon_estate_or_liftback_family
+AUDI A5,mixed_saloon_estate_or_liftback_family
+AUDI A6,mixed_saloon_estate_or_liftback_family
+AUDI E-TRON,suv
+AUDI Q2,suv
+AUDI Q3,suv
+AUDI Q4,suv
+AUDI Q5,suv
+AUDI Q7,suv
+AUDI S3,mixed_hatchback_family
+AUDI TT,sports_coupe_or_convertible
+AUDI TTS,sports_coupe_or_convertible
+BMW 1 SERIES,mixed_hatchback_family
+BMW 2 SERIES,mixed_without_dominant_shape
+BMW 3 SERIES,mixed_saloon_estate_or_liftback_family
+BMW 4 SERIES,mixed_saloon_estate_or_liftback_family
+BMW 5 SERIES,mixed_saloon_estate_or_liftback_family
+BMW I3,hatchback
+BMW I4,mixed_saloon_estate_or_liftback_family
+BMW IX1,suv
+BMW IX3,suv
+BMW X1,suv
+BMW X2,suv
+BMW X3,suv
+BMW X5,suv
+BMW Z4,sports_coupe_or_convertible
+BYD SEAL,saloon
+CHERY TIGGO,suv
+CITROEN BERLINGO,mpv
+CITROEN C1,hatchback
+CITROEN C3,mixed_suv_family
+CITROEN C4,mixed_suv_family
+CITROEN C5,mixed_suv_family
+CITROEN DS3,hatchback
+CUPRA BORN,hatchback
+CUPRA FORMENTOR,suv
+DACIA DUSTER,suv
+DACIA JOGGER,mpv
+DACIA SANDERO,hatchback
+DS DS3,hatchback
+FIAT 500,mixed_hatchback_family
+FIAT PANDA,hatchback
+FIAT PUNTO,hatchback
+FORD B-MAX,mpv
+FORD C-MAX,mpv
+FORD ECOSPORT,suv
+FORD EXPLORER,suv
+FORD FIESTA,hatchback
+FORD FOCUS,mixed_hatchback_family
+FORD FUSION,hatchback
+FORD GALAXY,mpv
+FORD GRAND C-MAX,mpv
+FORD KA,hatchback
+FORD KA+,hatchback
+FORD KUGA,suv
+FORD MONDEO,mixed_saloon_estate_or_liftback_family
+FORD MUSTANG,sports_coupe_or_convertible
+FORD PUMA,mixed_suv_family
+FORD S-MAX,mpv
+FORD TOURNEO,mpv
+HONDA CIVIC,mixed_hatchback_family
+HONDA CR-V,suv
+HONDA HR-V,suv
+HONDA JAZZ,hatchback
+HYUNDAI BAYON,suv
+HYUNDAI I10,hatchback
+HYUNDAI I20,hatchback
+HYUNDAI I30,mixed_hatchback_family
+HYUNDAI IONIQ,hatchback
+HYUNDAI IX20,mpv
+HYUNDAI IX35,suv
+HYUNDAI KONA,suv
+HYUNDAI SANTA FE,suv
+HYUNDAI TUCSON,suv
+JAECOO 7,suv
+JAGUAR E-PACE,suv
+JAGUAR F-PACE,suv
+JAGUAR I-PACE,suv
+JAGUAR XE SERIES,saloon
+JAGUAR XF SERIES,mixed_saloon_estate_or_liftback_family
+JAGUAR XJ SERIES,saloon
+JEEP RENEGADE,suv
+KIA CEED,mixed_hatchback_family
+KIA NIRO,suv
+KIA PICANTO,hatchback
+KIA RIO,hatchback
+KIA SORENTO,suv
+KIA SOUL,suv
+KIA SPORTAGE,suv
+KIA STONIC,suv
+KIA VENGA,mpv
+KIA XCEED,suv
+LAND ROVER DEFENDER,mixed_suv_family
+LAND ROVER DISCOVERY,suv
+LAND ROVER FREELANDER,suv
+LAND ROVER RANGE ROVER,suv
+LAND ROVER RANGE ROVER EVOQUE,suv
+LAND ROVER RANGE ROVER SPORT,suv
+LAND ROVER RANGE ROVER VELAR,suv
+LEXUS CT,hatchback
+LEXUS IS,saloon
+LEXUS NX,suv
+LEXUS RX,suv
+LEXUS UX,suv
+MAZDA 2,mixed_hatchback_family
+MAZDA 3,mixed_hatchback_family
+MAZDA 6,mixed_saloon_estate_or_liftback_family
+MAZDA CX-3,suv
+MAZDA CX-30,suv
+MAZDA CX-5,suv
+MAZDA MX-5,sports_coupe_or_convertible
+MERCEDES A CLASS,mixed_hatchback_family
+MERCEDES AMG CLASS,mixed_without_dominant_shape
+MERCEDES B CLASS,mpv
+MERCEDES C CLASS,mixed_saloon_estate_or_liftback_family
+MERCEDES CLA CLASS,mixed_saloon_estate_or_liftback_family
+MERCEDES E CLASS,mixed_saloon_estate_or_liftback_family
+MERCEDES EQA CLASS,suv
+MERCEDES GLA CLASS,suv
+MERCEDES GLB CLASS,suv
+MERCEDES GLC CLASS,suv
+MERCEDES GLE CLASS,suv
+MERCEDES ML CLASS,suv
+MERCEDES S CLASS,saloon
+MERCEDES SLK CLASS,sports_coupe_or_convertible
+MG 3,hatchback
+MG 4,hatchback
+MG B,sports_coupe_or_convertible
+MG HS,suv
+MG ZS,mixed_suv_family
+MINI CLUBMAN,estate
+MINI COOPER,mixed_hatchback_family
+MINI COUNTRYMAN,suv
+MINI JOHN COOPER WORKS,mixed_hatchback_family
+MINI ONE,mixed_hatchback_family
+MITSUBISHI ASX,suv
+MITSUBISHI OUTLANDER,suv
+MITSUBISHI SHOGUN,suv
+NISSAN JUKE,suv
+NISSAN LEAF,hatchback
+NISSAN MICRA,hatchback
+NISSAN NOTE,mpv
+NISSAN QASHQAI,suv
+NISSAN X-TRAIL,suv
+PEUGEOT 107,hatchback
+PEUGEOT 108,hatchback
+PEUGEOT 2008,suv
+PEUGEOT 206,mixed_hatchback_family
+PEUGEOT 207,mixed_hatchback_family
+PEUGEOT 208,hatchback
+PEUGEOT 3008,suv
+PEUGEOT 308,mixed_hatchback_family
+PEUGEOT 5008,mixed_suv_family
+POLESTAR 2,hatchback
+PORSCHE 911,sports_coupe_or_convertible
+PORSCHE BOXSTER,sports_coupe_or_convertible
+PORSCHE CAYENNE,suv
+PORSCHE MACAN,suv
+PORSCHE TAYCAN,mixed_saloon_estate_or_liftback_family
+RENAULT CAPTUR,suv
+RENAULT CLIO,hatchback
+RENAULT KADJAR,suv
+RENAULT MEGANE,mixed_hatchback_family
+RENAULT SCENIC,mpv
+RENAULT TWINGO,hatchback
+RENAULT ZOE,hatchback
+SAAB 9-3,mixed_saloon_estate_or_liftback_family
+SEAT ALHAMBRA,mpv
+SEAT ARONA,suv
+SEAT ATECA,suv
+SEAT IBIZA,hatchback
+SEAT LEON,mixed_hatchback_family
+SKODA CITIGO,hatchback
+SKODA ENYAQ,suv
+SKODA FABIA,hatchback
+SKODA KAMIQ,suv
+SKODA KAROQ,suv
+SKODA KODIAQ,suv
+SKODA OCTAVIA,mixed_saloon_estate_or_liftback_family
+SKODA RAPID,mixed_saloon_estate_or_liftback_family
+SKODA SCALA,hatchback
+SKODA SUPERB,mixed_saloon_estate_or_liftback_family
+SKODA YETI,suv
+SMART FORFOUR,hatchback
+SMART FORTWO,mixed_hatchback_family
+SUZUKI ALTO,hatchback
+SUZUKI CELERIO,hatchback
+SUZUKI IGNIS,suv
+SUZUKI SWIFT,hatchback
+SUZUKI SX,mixed_suv_family
+SUZUKI VITARA,suv
+TESLA MODEL 3,saloon
+TESLA MODEL Y,suv
+TOYOTA AURIS,mixed_hatchback_family
+TOYOTA AVENSIS,mixed_saloon_estate_or_liftback_family
+TOYOTA AYGO,hatchback
+TOYOTA C-HR,suv
+TOYOTA COROLLA,mixed_saloon_estate_or_liftback_family
+TOYOTA LAND CRUISER,suv
+TOYOTA PRIUS,hatchback
+TOYOTA RAV4,suv
+TOYOTA VERSO,mpv
+TOYOTA YARIS,hatchback
+VAUXHALL ADAM,hatchback
+VAUXHALL AGILA,hatchback
+VAUXHALL ASTRA,mixed_hatchback_family
+VAUXHALL CORSA,hatchback
+VAUXHALL CROSSLAND,suv
+VAUXHALL GRANDLAND,suv
+VAUXHALL INSIGNIA,mixed_saloon_estate_or_liftback_family
+VAUXHALL MERIVA,mpv
+VAUXHALL MOKKA,suv
+VAUXHALL VIVA,hatchback
+VAUXHALL ZAFIRA,mpv
+VOLKSWAGEN BEETLE,mixed_hatchback_family
+VOLKSWAGEN CADDY,mpv
+VOLKSWAGEN GOLF,mixed_hatchback_family
+VOLKSWAGEN ID3,hatchback
+VOLKSWAGEN ID4,suv
+VOLKSWAGEN PASSAT,mixed_saloon_estate_or_liftback_family
+VOLKSWAGEN POLO,hatchback
+VOLKSWAGEN SCIROCCO,hatchback
+VOLKSWAGEN SHARAN,mpv
+VOLKSWAGEN T-CROSS,suv
+VOLKSWAGEN T-ROC,suv
+VOLKSWAGEN TAIGO,suv
+VOLKSWAGEN TIGUAN,suv
+VOLKSWAGEN TOUAREG,suv
+VOLKSWAGEN TOURAN,mpv
+VOLKSWAGEN UP,hatchback
+VOLVO EX30,suv
+VOLVO V40,hatchback
+VOLVO V50,estate
+VOLVO V60,estate
+VOLVO V70,estate
+VOLVO XC40,suv
+VOLVO XC60,suv
+VOLVO XC90,suv

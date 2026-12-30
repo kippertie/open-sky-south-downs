@@ -1,0 +1,126 @@
+Open Sky Atlas   /   0.28.7   /   Build 280710
+
+Open Sky · South Downs by John Marchant
+https://store.kippertie.com/gliding/
+
+Atlas extends the original simulator and Lasham XC Britain. Changes include
+national terrain, settlements, clubs, coasts, roads and paths, modelled
+landmarks, seasonal ground views, airborne starts, a scenery tour, a terrain
+decoder and a reader for the optional UK AIP. This edition adds national
+traffic, watercraft, walkers, animals, working sites, sporting activity,
+household details, seasonal bird movement and statistical air traffic.
+The software and original assets retain the Open Sky Non-Commercial
+Licence 1.0 in Open Sky licence.txt.
+The data licences and credits below also apply when sharing an adaptation.
+
+Maps and buildings
+
+Map features © OpenStreetMap contributors. Regional extracts via Geofabrik.
+https://www.openstreetmap.org/copyright
+https://download.geofabrik.de/europe/united-kingdom.html
+https://opendatacommons.org/licenses/odbl/1-0/
+
+The OSM-derived databases in the Atlas and XC map pages, surface cover,
+structures, Environs, Houses and Monuments are supplied under ODbL 1.0.
+They include modified features and generated details. The application
+contains the machine-readable files in Contents/Resources. See the notes
+below on copying them, and the source kit for the readers. These data rights
+are independent of the application licence. Other components retain their
+own terms. Rights of way.txt gives the council and ROWMaps acknowledgements.
+Activity/Activity credits.txt gives the activity data sources and credits;
+the Activity directory also contains the air and bird data notices.
+
+Contains OS data © Crown copyright and database right 2026.
+Ordnance Survey OpenMap – Local, Terrain 50 and Open UPRN. Address-point
+positions helped distinguish dwellings within shared outlines.
+https://osdatahub.os.uk/downloads/open/OpenMapLocal
+https://osdatahub.os.uk/downloads/open/Terrain50
+https://osdatahub.os.uk/downloads/open/OpenUPRN
+
+Office for National Statistics, Countries (December 2024) Boundaries UK BGC,
+used to select survey coverage. Contains National Statistics data © Crown
+copyright and database right 2024.
+https://services1.arcgis.com/ESMARspQHYMw9BZ9/arcgis/rest/services/Countries_December_2024_Boundaries_UK_BGC/FeatureServer
+
+Land, buildings and vegetation
+
+Contains public sector information licensed under the Open Government
+Licence v3.0. Terrain and surface heights are combined, clipped, resampled
+and adapted to the simulation. Coverage varies by region and survey date.
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
+© Environment Agency copyright and/or database right 2022. All rights reserved.
+LiDAR Composite terrain and surface models, including resampled inputs.
+https://environment.data.gov.uk/DefraDataDownload/?Mode=survey
+
+Barbedo, R., Chambers, L., Tso, C.M., Cooper, H., Smith, R., Barr, A.,
+Samreen, F., Brown, M., Rudd, A. and Fry, M. (2026). Merged LiDAR based
+Digital Terrain Model (DTM) and Digital Surface Model (DSM) for England and
+Wales. NERC EDS Environmental Information Data Centre. Open Government Licence.
+https://doi.org/10.5285/34443359-64c0-4909-9f27-bb5d47f1153f
+
+Welsh Government and Natural Resources Wales. National 1 m terrain and
+surface LiDAR mosaics via DataMapWales. Open Government Licence v3.0.
+https://datamap.gov.wales/maps/lidar-data-download/
+
+Scottish Public Sector LiDAR via the Scottish Remote Sensing Portal and
+the JNCC archive. The following collection credits cover terrain (DTM)
+and surface (DSM) rasters used for sampling, including surrounding terrain
+and coastal coverage. No Phase 2 LAZ point clouds were used.
+https://remotesensingdata.gov.scot/about
+https://registry.opendata.aws/scottish-lidar/
+
+{SCOTLAND}
+
+High ground in Scotland includes modified relief from the 2021 Copernicus
+DEM GLO-30. Elevation differences were filtered against OS Terrain 50.
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf
+
+Fields and aerial colour
+
+Crop Map of England 2024 (CROME) via the Rural Payments Agency.
+© Rural Payments Agency copyright and/or database right 2024. All rights reserved.
+Open Government Licence v3.0. Crop classes from mapped hexagons help
+estimate the appearance of a field. They do not specify its boundaries.
+https://www.data.gov.uk/dataset/0f52fe52-80f6-4aa7-bee2-afb9a320f631/crop-map-of-england-crome-2024
+
+UKFields 1.0.0 © Samuel Bancroft and Jake Wilkins (2024), Zenodo, CC BY 4.0.
+GeoNames place names and positions © GeoNames contributors, CC BY 4.0.
+Fields and place data have been selected, reprojected and combined with
+other sources. Some detail is inferred from the surrounding landscape.
+https://doi.org/10.5281/zenodo.11110206
+https://www.geonames.org/
+https://creativecommons.org/licenses/by/4.0/
+
+Contains modified Copernicus Sentinel data 2023, 2024, 2025 and 2026.
+Sentinel-2 L2A imagery and scene classification were cloud-masked, combined
+across dates and adjusted for season. Atlas synthesises finer detail using
+the terrain, land cover and mapped features. The results are independent
+of the original data providers and are not official Copernicus products.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/
+https://cds.climate.copernicus.eu/licences/ec-sentinel
+
+Soaring and UK airspace
+
+Thanks to the pilots and contributors of the BGA National Ladder. Anonymous
+flight-density counts helped prioritise scenery, using 2022–2026 Lasham
+samples and 2024–2026 samples from other clubs. No pilot flight files ship
+with the simulator. The earlier traffic model is described below.
+https://bgaladder.net/DailyScores
+
+The optional airspace reader downloads the effective UK ICAO AIP digital
+dataset directly from NATS when the pilot requests it. The release contains
+no airspace dataset. See Airspace.txt for coverage, terms and limitations.
+https://nats-uk.ead-it.com/cms-nats/opencms/en/Publications/digital-datasets/
+https://nats-uk.ead-it.com/cms-nats/opencms/en/agb/
+
+All flight and scenery information is for recreational simulation only.
+No part should be used for real aviation decisions, planning or training.
+
+Original and earlier release acknowledgements follow. Build numbers,
+geographic extents and resource names below describe those earlier editions.
+The Atlas Environs files supersede the earlier XC/Detail streams.

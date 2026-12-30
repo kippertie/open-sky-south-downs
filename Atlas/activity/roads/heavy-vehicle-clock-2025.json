@@ -1,0 +1,33 @@
+{
+  "year": 2025,
+  "table": "TRA0308",
+  "source": "https://assets.publishing.service.gov.uk/media/6a0b7ea0fcae986635db9142/tra0308-traffic-distribution-by-time-of-day-and-selected-vehicle-type.ods",
+  "licence": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+  "inputSha256": "04bab45f447c24112caebfe82522d49ba78f1871904d7a355e94b67fbc359589",
+  "hours": [
+    0.0102870789,
+    0.0100082162,
+    0.0104496078,
+    0.0127319095,
+    0.0193073691,
+    0.0328861467,
+    0.0536319424,
+    0.0679422953,
+    0.0712765456,
+    0.0734857158,
+    0.073219996,
+    0.0737228076,
+    0.0723853599,
+    0.0716320533,
+    0.0706493323,
+    0.0651605653,
+    0.0535850966,
+    0.0402694363,
+    0.0318871599,
+    0.0250731771,
+    0.0196382827,
+    0.0157249662,
+    0.013225352,
+    0.0118195874
+  ]
+}

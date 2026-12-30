@@ -1,0 +1,198 @@
+{
+  "Q1850537": {
+    "design": "suspension",
+    "structural_material": "steel towers and deck, concrete substructure",
+    "main_spans_m": [987.5],
+    "side_spans_m": [305, 305],
+    "pylon_count": 2,
+    "east_approach_m": 156.5,
+    "documentary_station_scheme": "eastern_approach_and_side_spans",
+    "hanger_layout": "inclined",
+    "deck_surface_range_aod_m": [16, 57],
+    "sources": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1119760?section=official-list-entry",
+      "https://nationalhighways.co.uk/roads-and-travel/live-travel-updates/the-severn-bridges/"
+    ]
+  },
+  "Q1287969": {
+    "design": "cable_stayed",
+    "structural_material": "concrete towers and approach girders",
+    "opened": 1996,
+    "main_spans_m": [456],
+    "cable_section_m": 948,
+    "west_viaduct_m": 2077,
+    "east_viaduct_m": 2103,
+    "pylon_count": 2,
+    "pylon_height_m": 137,
+    "pylon_height_reference": "published overall tower dimension",
+    "documentary_station_scheme": "cable_section_between_approaches",
+    "deck_surface_range_aod_m": [16, 62],
+    "sources": [
+      "https://nationalhighways.co.uk/roads-and-travel/road-projects/south-west/m4-prince-of-wales-bridge-resurfacing/",
+      "https://coflein.gov.uk/en/sites/405",
+      "https://www.vinci-construction-projets.com/en/realisations/second-severn-crossing/",
+      "https://www.heidelbergmaterials.com/en/reference-projects/severn-crossing"
+    ]
+  },
+  "Q1141014": {
+    "design": "suspension",
+    "structural_material": "steel box deck, concrete towers",
+    "main_spans_m": [1410],
+    "north_side_span_m": 280,
+    "south_side_span_m": 530,
+    "pylon_count": 2,
+    "pylon_height_m": 155.5,
+    "pylon_height_reference": "above pier",
+    "documentary_station_scheme": "north_south_side_spans",
+    "deck_surface_range_aod_m": [13, 59],
+    "sources": [
+      "https://www.humberbridge.co.uk/behind-the-scenes/statistics/",
+      "https://historicengland.org.uk/listing/the-list/list-entry/1447321?section=overview"
+    ]
+  },
+  "Q162170": {
+    "design": "suspension",
+    "structural_material": "masonry towers and iron chains",
+    "main_spans_m": [214],
+    "pylon_count": 2,
+    "pylon_height_m": [27.1, 26.1],
+    "pylon_height_reference": "published east and west tower structure heights",
+    "documentary_station_scheme": "main_span_only",
+    "deck_surface_range_aod_m": [68, 95],
+    "sources": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1205734"
+    ]
+  },
+  "Q581526": {
+    "design": "suspension",
+    "structural_material": "masonry towers and suspension chains",
+    "pylon_count": 2,
+    "sources": [
+      "https://cadw.gov.wales/sites/default/files/2019-05/Caring_for_Historic_Landscapes_EN_CY.pdf#page=19"
+    ]
+  },
+  "Q918066": {
+    "design": "arch",
+    "structural_material": "masonry towers with metal arches",
+    "deck_configuration": "upper road and lower railway decks",
+    "sources": [
+      "https://cadw.gov.wales/sites/default/files/2019-05/Caring_for_Historic_Landscapes_EN_CY.pdf#page=19"
+    ]
+  },
+  "Q275": {
+    "design": "cantilever",
+    "structural_material": "mild steel cantilevers on granite piers",
+    "length_published_m": 2529,
+    "main_spans_m": [521, 521],
+    "pylon_count": 3,
+    "pylon_height_m": 110,
+    "pylon_height_reference": "above granite pier foundations",
+    "published_rail_level_m": 46,
+    "published_rail_level_reference": "above high water",
+    "deck_surface_range_aod_m": [40, 58],
+    "sources": [
+      "https://whc.unesco.org/en/list/1485",
+      "https://www.historicenvironment.scot/protect-and-care/protected-historic-places/world-heritage-sites/the-forth-bridge/",
+      "https://www.networkrail.co.uk/who-we-are/our-history/iconic-infrastructure/the-history-of-the-forth-bridge-fife/"
+    ]
+  },
+  "Q933000": {
+    "design": "suspension",
+    "structural_material": "high tensile steel towers",
+    "main_spans_m": [1006],
+    "side_spans_m": [408, 408],
+    "pylon_count": 2,
+    "pylon_height_m": 156,
+    "pylon_height_reference": "above high water level",
+    "deck_surface_range_aod_m": [33, 66],
+    "sources": [
+      "https://www.theforthbridges.org/about-the-forth-bridges/forth-road-bridge/about-the-forth-road-bridge/"
+    ]
+  },
+  "Q8564816": {
+    "design": "cable_stayed",
+    "opened": 2017,
+    "pylon_count": 3,
+    "pylon_height_m": 207,
+    "pylon_height_reference": "published maximum above high tide",
+    "deck_surface_range_aod_m": [24, 78],
+    "sources": [
+      "https://www.transport.gov.scot/projects/forth-replacement-crossing/project-details/",
+      "https://www.theforthbridges.org/about-the-forth-bridges/queensferry-crossing/queensferry-crossing-facts-figures/"
+    ]
+  },
+  "Q6480690": {
+    "design": "beam",
+    "structural_material": "metal girders with masonry and iron supports",
+    "length_published_m": 3264,
+    "deck_surface_range_aod_m": [4, 40],
+    "sources": [
+      "https://portal.historicenvironment.scot/apex/f?p=1505%3A300%3A%3A%3A%3A%3AVIEWTYPE%2CVIEWREF%3Adesignation%2CLB25681"
+    ]
+  },
+  "Q3441301": {
+    "design": "box_girder",
+    "structural_material": "steel box girders on reinforced concrete piers",
+    "length_published_m": 2250,
+    "span_count": 42,
+    "documentary_deck_north_south_m": [9.7, 38.0],
+    "documentary_deck_reference": "published deck heights relative to sea level",
+    "sources": [
+      "https://www.tayroadbridge.co.uk/sites/default/files/2025-03/TRBJB170325.pdf#page=25"
+    ]
+  },
+  "Q7680729": {
+    "design": "suspension",
+    "length_published_m": 642,
+    "main_spans_m": [335],
+    "pylon_count": 2,
+    "sources": [
+      "https://www.tamarcrossings.org.uk/about/tamar-bridge/"
+    ]
+  },
+  "Q1570586": {
+    "design": "bowstring",
+    "structural_material": "tubular wrought-iron arches and suspension chains",
+    "main_spans_m": [138.684, 138.684],
+    "length_published_m": 670.56,
+    "approach_span_count": 17,
+    "sources": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1159292?section=official-list-entry",
+      "https://www.networkrailmediacentre.co.uk/news/thousands-cross-royal-albert-bridge-to-mark-brunels-legacy"
+    ]
+  },
+  "Q1739833": {
+    "design": "cable_stayed",
+    "structural_material": "steel deck and steel box pylons, concrete piers",
+    "length_published_m": 1052,
+    "main_spans_m": [240],
+    "span_count": 13,
+    "pylon_count": 2,
+    "pylon_height_m": 45,
+    "pylon_height_reference": "published height of twin box pylons at each main pier",
+    "deck_surface_range_aod_m": [14, 48],
+    "sources": [
+      "https://www.transport.gov.scot/projects/a9-kessock-bridge-resurfacing/a9-kessock-bridge-resurfacing/",
+      "https://www.transport.gov.scot/media/sf3dehpz/nmc-schedule-2-appendix-4-structures-north-west.pdf#page=126"
+    ]
+  },
+  "Q1344701": {
+    "design": "arch",
+    "structural_material": "stone and brick",
+    "span_count": 24,
+    "maximum_structure_height_m": 31.7,
+    "sources": [
+      "https://historicengland.org.uk/listing/the-list/list-entry/1132228"
+    ]
+  },
+  "Q3556646": {
+    "design": "arch",
+    "structural_material": "red brick with stone parapets",
+    "span_count": 37,
+    "length_published_m": 449.58,
+    "maximum_height_above_river_m": 29.26,
+    "sources": [
+      "https://historicengland.org.uk/listing/heritage-gateway/results/record/0d636742-8028-4a8c-8b7c-e1f9aaf2d338/403289"
+    ]
+  }
+}
